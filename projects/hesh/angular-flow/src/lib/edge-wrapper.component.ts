@@ -1,6 +1,24 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, reflectComponentType, type Type } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  reflectComponentType,
+  signal,
+  type Type,
+} from '@angular/core';
 import { NgComponentOutlet } from '@angular/common';
-import { getMarkerId } from '@xyflow/system';
+import {
+  Position,
+  XYHandle,
+  errorMessages,
+  getMarkerId,
+  type Connection,
+  type FinalConnectionState,
+  type HandleType,
+  type OnConnectStart,
+} from '@xyflow/system';
 
 import { FlowStore, type RenderedEdge } from './flow-store';
 import type { Edge } from './types';
@@ -49,7 +67,43 @@ const EDGE_INPUTS = [
   selector: 'ng-flow-edge-wrapper',
   imports: [NgComponentOutlet],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `<ng-container *ngComponentOutlet="component(); inputs: componentInputs()" />`,
+  template: `
+    @if (!reconnecting()) {
+      <ng-container *ngComponentOutlet="component(); inputs: componentInputs()" />
+    }
+    @if (reconnectable(); as which) {
+      <svg>
+        @if (which === true || which === 'source') {
+          <circle
+            class="xy-flow__edgeupdater xy-flow__edgeupdater-source"
+            [attr.cx]="anchor('source').x"
+            [attr.cy]="anchor('source').y"
+            [attr.r]="radius()"
+            stroke="transparent"
+            fill="transparent"
+            (mousedown)="onAnchorDown($event, 'source')"
+            (touchstart)="onAnchorDown($event, 'source')"
+            (mouseenter)="updateHover.set(true)"
+            (mouseout)="updateHover.set(false)"
+          />
+        }
+        @if (which === true || which === 'target') {
+          <circle
+            class="xy-flow__edgeupdater xy-flow__edgeupdater-target"
+            [attr.cx]="anchor('target').x"
+            [attr.cy]="anchor('target').y"
+            [attr.r]="radius()"
+            stroke="transparent"
+            fill="transparent"
+            (mousedown)="onAnchorDown($event, 'target')"
+            (touchstart)="onAnchorDown($event, 'target')"
+            (mouseenter)="updateHover.set(true)"
+            (mouseout)="updateHover.set(false)"
+          />
+        }
+      </svg>
+    }
+  `,
   host: {
     '[class]': 'classes()',
     '[attr.data-id]': 'edge().id',
@@ -59,12 +113,22 @@ const EDGE_INPUTS = [
     '[attr.role]': 'selectable() ? "button" : "img"',
     '[attr.aria-label]': 'edge().ariaLabel ?? "Edge from " + edge().source + " to " + edge().target',
     '(click)': 'onClick($event)',
+    '(dblclick)': 'emitMouse(store.props.edgeDoubleClick, $event)',
+    '(contextmenu)': 'emitMouse(store.props.edgeContextMenu, $event)',
+    '(mouseenter)': 'emitMouse(store.props.edgeMouseEnter, $event)',
+    '(mousemove)': 'emitMouse(store.props.edgeMouseMove, $event)',
+    '(mouseleave)': 'emitMouse(store.props.edgeMouseLeave, $event)',
   },
 })
 export class EdgeWrapperComponent {
   readonly rendered = input.required<RenderedEdge>();
 
-  private readonly store = inject(FlowStore);
+  protected readonly store = inject(FlowStore);
+
+  /** True while the pointer is over a reconnect anchor. */
+  protected readonly updateHover = signal(false);
+  /** True while one end of this edge is being dragged. */
+  protected readonly reconnecting = signal(false);
 
   readonly edge = computed<Edge>(() => this.rendered().edge);
   readonly type = computed(() => this.edge().type ?? 'default');
@@ -73,7 +137,9 @@ export class EdgeWrapperComponent {
     const type = this.type();
     const component = this.store.props.edgeTypes()[type] ?? builtinEdgeTypes[type];
     if (!component) {
-      console.warn(`[@hesh/angular-flow] Edge type "${type}" not found. Using fallback type "default".`);
+      const message = errorMessages['error011'](type);
+      console.warn(`[@hesh/angular-flow] ${message} Using fallback type "default".`);
+      queueMicrotask(() => this.store.onError('011', message));
       return BezierEdgeComponent;
     }
     return component;
@@ -89,15 +155,38 @@ export class EdgeWrapperComponent {
     return !!(edge.selectable || (this.store.props.elementsSelectable() && typeof edge.selectable === 'undefined'));
   });
 
+  /** Which ends of the edge can be dragged, or false. */
+  readonly reconnectable = computed<boolean | 'source' | 'target'>(() => {
+    const edge = this.edge();
+    return edge.reconnectable ?? this.store.props.edgesReconnectable();
+  });
+
+  protected readonly radius = computed(() => this.store.props.reconnectRadius());
+
+  /** Center of the reconnect anchor of one end, moved out of the node by the radius. */
+  protected anchor(end: 'source' | 'target'): { x: number; y: number } {
+    const r = this.rendered();
+    const radius = this.radius();
+    const x = end === 'source' ? r.sourceX : r.targetX;
+    const y = end === 'source' ? r.sourceY : r.targetY;
+    const position = end === 'source' ? r.sourcePosition : r.targetPosition;
+    return {
+      x: position === Position.Left ? x - radius : position === Position.Right ? x + radius : x,
+      y: position === Position.Top ? y - radius : position === Position.Bottom ? y + radius : y,
+    };
+  }
+
   readonly classes = computed(() => {
     const edge = this.edge();
     return [
       'xy-flow__edge',
       `xy-flow__edge-${this.type()}`,
+      'nopan',
       edge.class ?? '',
       edge.selected ? 'selected' : '',
       edge.animated ? 'animated' : '',
       this.selectable() ? 'selectable' : '',
+      this.updateHover() ? 'updating' : '',
     ]
       .filter(Boolean)
       .join(' ');
@@ -142,7 +231,52 @@ export class EdgeWrapperComponent {
   });
 
   onClick(event: MouseEvent): void {
-    if (this.selectable()) this.store.handleEdgeSelection(this.edge().id);
+    if (this.selectable()) {
+      this.store.nodesSelectionActive.set(false);
+      this.store.handleEdgeSelection(this.edge().id);
+    }
     this.store.props.edgeClick.emit({ event, edge: this.edge() });
+  }
+
+  protected emitMouse(output: { emit(value: { event: MouseEvent; edge: Edge }): void }, event: MouseEvent): void {
+    output.emit({ event, edge: this.edge() });
+  }
+
+  /** Drags one end of the edge: starts a connection from the handle on the opposite end. */
+  protected onAnchorDown(event: MouseEvent | TouchEvent, end: 'source' | 'target'): void {
+    if ('button' in event && event.button !== 0) return;
+    const store = this.store;
+    const props = store.props;
+    const edge = this.edge();
+    const opposite: { nodeId: string; id: string | null; type: HandleType } =
+      end === 'source'
+        ? { nodeId: edge.target, id: edge.targetHandle ?? null, type: 'target' }
+        : { nodeId: edge.source, id: edge.sourceHandle ?? null, type: 'source' };
+
+    const onConnectStart: OnConnectStart = (evt, params) => {
+      this.reconnecting.set(true);
+      props.reconnectStart.emit({ event: event as MouseEvent, edge, handleType: opposite.type });
+      props.connectStart.emit({ event: evt, params });
+    };
+    const onReconnectEnd = (evt: MouseEvent | TouchEvent, connectionState: FinalConnectionState) => {
+      this.reconnecting.set(false);
+      this.updateHover.set(false);
+      props.reconnectEnd.emit({ event: evt, edge, handleType: opposite.type, connectionState: connectionState as never });
+    };
+
+    XYHandle.onPointerDown(event, {
+      ...store.handlePointerDownParams(),
+      handleId: opposite.id,
+      nodeId: opposite.nodeId,
+      isTarget: opposite.type === 'target',
+      edgeUpdaterType: opposite.type,
+      handleDomNode: event.currentTarget as Element,
+      isValidConnection: store.combineValidation() as never,
+      onConnect: (connection: Connection) => store.onReconnect(edge, connection),
+      onConnectStart,
+      onConnectEnd: (evt, connectionState) =>
+        props.connectEnd.emit({ event: evt, connectionState: connectionState as never }),
+      onReconnectEnd,
+    });
   }
 }

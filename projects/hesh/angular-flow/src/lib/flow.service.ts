@@ -1,5 +1,5 @@
 import { Injectable, computed, inject } from '@angular/core';
-import type { Viewport, XYPosition } from '@xyflow/system';
+import type { HandleType, NodeConnection, Viewport, XYPosition } from '@xyflow/system';
 
 import { FlowStore } from './flow-store';
 import type { Edge, FitViewOptions, InternalNode, Node } from './types';
@@ -139,6 +139,11 @@ export class FlowService {
 
   flowToScreenPosition(position: XYPosition): XYPosition {
     return this.store.flowToScreenPosition(position);
+  }
+
+  /** The connections of a node, optionally only of one handle type and handle id. */
+  getNodeConnections(params: { nodeId: string; type?: HandleType; handleId?: string | null }): NodeConnection[] {
+    return this.store.getNodeConnections(params);
   }
 
   /** Re-measures nodes, e.g. after handles were added dynamically. */

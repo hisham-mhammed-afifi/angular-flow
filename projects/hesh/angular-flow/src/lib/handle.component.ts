@@ -35,6 +35,7 @@ import type { Edge } from './types';
     '[attr.data-id]': 'dataId()',
     '(mousedown)': 'onPointerDown($event)',
     '(touchstart)': 'onPointerDown($event)',
+    '(click)': 'onClick($event)',
   },
 })
 export class HandleComponent {
@@ -72,6 +73,8 @@ export class HandleComponent {
     const id = this.id() ?? null;
     const nodeId = this.nodeId();
 
+    const clickStart = this.store.connectionClickStartHandle();
+    const clickConnecting = clickStart?.nodeId === nodeId && clickStart?.id === id && clickStart?.type === type;
     let connectingFrom = false;
     let connectingTo = false;
     let valid = false;
@@ -95,10 +98,14 @@ export class HandleComponent {
       connectable && this.isConnectableStart() ? 'connectablestart' : '',
       connectable && this.isConnectableEnd() ? 'connectableend' : '',
       // makes the handle interactive (xyflow CSS gives handles `pointer-events: none` otherwise)
-      connectable && (connection.inProgress ? this.isConnectableEnd() : this.isConnectableStart())
+      connectable &&
+      (connection.inProgress || clickStart
+        ? this.isConnectableEnd() || clickConnecting
+        : this.isConnectableStart())
         ? 'connectionindicator'
         : '',
       connectingFrom ? 'connectingfrom' : '',
+      clickConnecting ? 'clickconnecting' : '',
       connectingTo ? 'connectingto' : '',
       valid ? 'valid' : '',
     ]
@@ -124,39 +131,33 @@ export class HandleComponent {
 
     const store = this.store;
     const props = store.props;
-    const handleValidation = this.isValidConnection();
-    const flowValidation = props.isValidConnection();
-    const isValidConnection: IsValidConnection<Edge> | undefined =
-      handleValidation || flowValidation
-        ? (connection) =>
-            (flowValidation?.(connection) ?? true) && (handleValidation?.(connection) ?? true)
-        : undefined;
 
     XYHandle.onPointerDown(event, {
+      ...store.handlePointerDownParams(),
       handleId: this.id() ?? null,
       nodeId: this.nodeId(),
       isTarget: this.type() === 'target',
-      connectionMode: props.connectionMode(),
-      connectionRadius: props.connectionRadius(),
-      domNode: store.domNode,
-      nodeLookup: store.getNodeLookup() as never,
-      lib: LIB,
-      flowId: store.flowId,
-      autoPanOnConnect: props.autoPanOnConnect(),
       handleDomNode: this.element,
-      panBy: (delta) => store.panBy(delta),
-      cancelConnection: () => store.cancelConnection(),
-      updateConnection: (connection) => store.connection.set(connection as never),
-      getTransform: () => store.transform(),
-      getFromHandle: () => {
-        const connection = store.connection();
-        return connection.inProgress ? connection.fromHandle : null;
-      },
-      isValidConnection: isValidConnection as never,
+      isValidConnection: store.combineValidation(this.isValidConnection()) as never,
       onConnectStart: (evt, params) => props.connectStart.emit({ event: evt, params }),
       onConnect: (connection) => store.onConnect(connection),
       onConnectEnd: (evt, connectionState) =>
         props.connectEnd.emit({ event: evt, connectionState: connectionState as never }),
+    });
+  }
+
+  onClick(event: MouseEvent): void {
+    if (!this.store.props.connectOnClick() || !this.store.interactive()) return;
+    // the click that ends a connection drag on this handle must not start a click connection
+    if (XYHandle.isClickAfterConnectionDrag(this.element)) return;
+    // handles of nodes that are not connectable can neither start nor end a connection
+    if (!this.connectable()) return;
+    const handle = { nodeId: this.nodeId(), id: this.id() ?? null, type: this.type() };
+    const start = this.store.connectionClickStartHandle();
+    if (start && !this.isConnectableEnd()) return;
+    this.store.clickConnect(event, handle, {
+      isConnectableStart: this.isConnectableStart(),
+      handleValidation: this.isValidConnection(),
     });
   }
 }

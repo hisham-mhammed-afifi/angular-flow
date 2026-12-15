@@ -23,3 +23,10 @@ export function applyEdgeChanges<EdgeType extends Edge = Edge>(
 ): EdgeType[] {
   return new EdgeChangeset<EdgeType>(changes).applyTo(edges);
 }
+
+/** True when the pressed key matches one of `codes`, compared with `event.key` and `event.code` (so `'Space'` works). */
+export function matchesKey(event: { key: string; code?: string }, codes: string | string[] | null | undefined): boolean {
+  if (!codes) return false;
+  const list = Array.isArray(codes) ? codes : [codes];
+  return list.includes(event.key) || (!!event.code && list.includes(event.code));
+}

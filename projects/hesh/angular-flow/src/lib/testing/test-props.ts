@@ -4,7 +4,7 @@ import { ConnectionMode, Position } from '@xyflow/system';
 
 import { FlowStore } from '../flow-store';
 import { FlowService } from '../flow.service';
-import type { DefaultEdgeOptions, Edge, FlowProps, Node } from '../types';
+import type { BeforeDelete, DefaultEdgeOptions, Edge, FlowProps, Node } from '../types';
 
 export interface TestFlow {
   store: FlowStore;
@@ -17,11 +17,19 @@ export interface TestFlow {
     autoConnect: WritableSignal<boolean>;
     elevateEdgesOnSelect: WritableSignal<boolean>;
     defaultEdgeOptions: WritableSignal<DefaultEdgeOptions | undefined>;
+    beforeDelete: WritableSignal<BeforeDelete | undefined>;
   };
   emitted: {
     nodeChanges: ReturnType<typeof vi.fn>;
     edgeChanges: ReturnType<typeof vi.fn>;
     connect: ReturnType<typeof vi.fn>;
+    reconnect: ReturnType<typeof vi.fn>;
+    delete: ReturnType<typeof vi.fn>;
+    nodesDelete: ReturnType<typeof vi.fn>;
+    edgesDelete: ReturnType<typeof vi.fn>;
+    error: ReturnType<typeof vi.fn>;
+    clickConnectStart: ReturnType<typeof vi.fn>;
+    clickConnectEnd: ReturnType<typeof vi.fn>;
   };
 }
 
@@ -51,8 +59,20 @@ export function createTestFlow(initialNodes: Node[] = [], initialEdges: Edge[] =
     autoConnect: signal(true),
     elevateEdgesOnSelect: signal(false),
     defaultEdgeOptions: signal<DefaultEdgeOptions | undefined>(undefined),
+    beforeDelete: signal<BeforeDelete | undefined>(undefined),
   };
-  const emitted = { nodeChanges: vi.fn(), edgeChanges: vi.fn(), connect: vi.fn() };
+  const emitted = {
+    nodeChanges: vi.fn(),
+    edgeChanges: vi.fn(),
+    connect: vi.fn(),
+    reconnect: vi.fn(),
+    delete: vi.fn(),
+    nodesDelete: vi.fn(),
+    edgesDelete: vi.fn(),
+    error: vi.fn(),
+    clickConnectStart: vi.fn(),
+    clickConnectEnd: vi.fn(),
+  };
 
   const props = {
     nodes,
@@ -71,6 +91,15 @@ export function createTestFlow(initialNodes: Node[] = [], initialEdges: Edge[] =
     nodeChanges: { emit: emitted.nodeChanges },
     edgeChanges: { emit: emitted.edgeChanges },
     connect: { emit: emitted.connect },
+    reconnect: { emit: emitted.reconnect },
+    delete: { emit: emitted.delete },
+    nodesDelete: { emit: emitted.nodesDelete },
+    edgesDelete: { emit: emitted.edgesDelete },
+    error: { emit: emitted.error },
+    clickConnectStart: { emit: emitted.clickConnectStart },
+    clickConnectEnd: { emit: emitted.clickConnectEnd },
+    beforeDelete: inputs.beforeDelete,
+    isValidConnection: signal(undefined),
   };
   store.props = props as unknown as FlowProps;
   giveHandles(store);

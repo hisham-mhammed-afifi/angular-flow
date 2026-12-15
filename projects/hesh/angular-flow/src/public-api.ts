@@ -6,6 +6,8 @@
 export { FlowComponent } from './lib/flow.component';
 export { FlowService } from './lib/flow.service';
 export { NodeContext } from './lib/node-context';
+export { injectNodeConnections, type InjectNodeConnectionsOptions } from './lib/node-connections';
+export { ConnectionLineTemplateDirective } from './lib/connection-line.component';
 
 // nodes, handles, edges
 export { HandleComponent } from './lib/handle.component';
@@ -50,9 +52,20 @@ export type {
   ConnectEndEvent,
   DeleteEvent,
   ViewportEvent,
+  ReconnectEvent,
+  ReconnectStartEvent,
+  ReconnectEndEvent,
+  SelectionDragEvent,
+  SelectionContextMenuEvent,
+  SelectionChangeEvent,
+  ClickConnectStartEvent,
+  ClickConnectEndEvent,
+  FlowErrorEvent,
+  BeforeDelete,
+  ConnectionLineTemplateContext,
 } from './lib/types';
 
-export { applyNodeChanges, applyEdgeChanges } from './lib/utils';
+export { applyNodeChanges, applyEdgeChanges, matchesKey } from './lib/utils';
 
 // re-exports from @xyflow/system, same names as in React Flow
 export {
@@ -61,6 +74,7 @@ export {
   ConnectionMode,
   ConnectionLineType,
   PanOnScrollMode,
+  SelectionMode,
   addEdge,
   NodeChangeset,
   EdgeChangeset,
@@ -77,6 +91,7 @@ export {
 } from '@xyflow/system';
 export type {
   Connection,
+  NodeConnection,
   NodeChange,
   EdgeChange,
   NodeProps,

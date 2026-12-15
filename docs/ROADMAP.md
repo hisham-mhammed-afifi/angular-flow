@@ -56,9 +56,17 @@ Found while building and testing v0.1.
 
 ---
 
-## Phase 1: Core interaction parity (v0.2)
+## Phase 1: Core interaction parity (v0.2) ✅ done
 
-### 1.1 Edge reconnection
+Notes on how it differs from the plan above:
+- Edge anchors are enabled by `[edgesReconnectable]` (default `true`), not by a bound `(reconnect)` output, because Angular cannot tell whether an output is bound. With `autoConnect` the edge is updated for you.
+- `deleteElements` (store and `FlowService`) now emits `(edgesDelete)`, `(nodesDelete)` and `(delete)`, and runs `[beforeDelete]`.
+- `[(viewport)]` is a `model()`, so `(viewportChange)` is the matching output.
+- In a `ngFlowConnectionLine` template, SVG elements need the `svg:` prefix (`<svg:path>`).
+- Not done: arrow-key moves of the selected nodes (Phase 5), `connectionDragThreshold`.
+- Demo: reconnect, delete-on-drop and add-node-on-edge-drop in the chatbot builder; an `/events` page that logs every output.
+
+### ✅ 1.1 Edge reconnection
 - **React Flow**: `edgesReconnectable`, `edge.reconnectable` (`true | 'source' | 'target'`), `reconnectRadius`,
   `onReconnect`, `onReconnectStart`, `onReconnectEnd`, `reconnectEdge()`.
 - **Angular API**: `[edgesReconnectable]`, `[reconnectRadius]`, `(reconnect)`, `(reconnectStart)`, `(reconnectEnd)`.
@@ -71,7 +79,7 @@ Found while building and testing v0.1.
   and the "drop on the pane to delete" pattern (`delete-edge-on-drop` example) works.
 - **Size**: M
 
-### 1.2 Selection modes and the selected-nodes box
+### ✅ 1.2 Selection modes and the selected-nodes box
 - **React Flow**: `selectionOnDrag`, `selectionMode` (`partial | full`), `panActivationKeyCode` (Space),
   `zoomActivationKeyCode`, `autoPanOnSelection`, `<NodesSelection>` (a box around the selected nodes that
   can be dragged), `onSelectionStart/End`, `onSelectionDragStart/Drag/Stop`, `onSelectionContextMenu`,
@@ -84,7 +92,7 @@ Found while building and testing v0.1.
   drag the whole selection, and full mode only selects nodes that are completely inside the box.
 - **Size**: M
 
-### 1.3 Complete event set
+### ✅ 1.3 Complete event set
 - **React Flow**: node `mouseenter/move/leave/contextmenu`; edge `doubleclick/contextmenu/mouseenter/move/leave`;
   pane `mouseenter/move/leave`, `onPaneScroll`; `onNodesDelete`, `onEdgesDelete`; `onBeforeDelete`
   (async veto); `onError`; `onViewportChange` with a controlled `viewport`.
@@ -95,21 +103,21 @@ Found while building and testing v0.1.
 - **Done when**: every output fires in the demo's event log page, and deleting can be cancelled with a confirm dialog.
 - **Size**: M
 
-### 1.4 Click to connect
+### ✅ 1.4 Click to connect
 - **React Flow**: `connectOnClick` (default `true`), `onClickConnectStart`, `onClickConnectEnd`.
 - **How**: on handle click, store a "click start handle" in `FlowStore`. On the second click, call
   `XYHandle.isValid` and then `onConnect`. Add the `clickconnecting` class.
 - **Done when**: clicking one handle and then another creates an edge. This makes touch devices usable.
 - **Size**: S
 
-### 1.5 Custom connection line
+### ✅ 1.5 Custom connection line
 - **React Flow**: `connectionLineComponent`, `connectionLineStyle`, `connectionLineContainerStyle`.
 - **Angular API**: `<ng-template ngFlowConnectionLine let-connection>` content child, plus a
   `[connectionLineStyle]` input.
 - **Done when**: the `custom-connectionline` example works.
 - **Size**: S
 
-### 1.6 Connection helpers
+### ✅ 1.6 Connection helpers
 - **React Flow**: `useNodeConnections({ handleType, handleId })`, the `connection-limit` example,
   `getNodeConnections()`, `useConnection()`.
 - **Angular API**: `injectNodeConnections({ handleType?, handleId? })` returns a `Signal<NodeConnection[]>`,

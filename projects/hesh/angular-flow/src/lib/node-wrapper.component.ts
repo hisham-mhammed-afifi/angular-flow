@@ -13,7 +13,7 @@ import {
   type Type,
 } from '@angular/core';
 import { NgComponentOutlet } from '@angular/common';
-import { Position, XYDrag, type XYDragInstance } from '@xyflow/system';
+import { Position, XYDrag, errorMessages, type XYDragInstance } from '@xyflow/system';
 
 import { FlowStore } from './flow-store';
 import { NodeContext } from './node-context';
@@ -70,12 +70,16 @@ const NODE_INPUTS = [
     '(pointerdown)': 'onPointerDown($event)',
     '(click)': 'onClick($event)',
     '(dblclick)': 'onDoubleClick($event)',
+    '(mouseenter)': 'emitMouse(store.props.nodeMouseEnter, $event)',
+    '(mousemove)': 'emitMouse(store.props.nodeMouseMove, $event)',
+    '(mouseleave)': 'emitMouse(store.props.nodeMouseLeave, $event)',
+    '(contextmenu)': 'emitMouse(store.props.nodeContextMenu, $event)',
   },
 })
 export class NodeWrapperComponent {
   readonly node = input.required<InternalNode>();
 
-  private readonly store = inject(FlowStore);
+  protected readonly store = inject(FlowStore);
   private readonly element = inject<ElementRef<HTMLDivElement>>(ElementRef).nativeElement;
 
   readonly type = computed(() => this.node().type ?? 'default');
@@ -84,7 +88,9 @@ export class NodeWrapperComponent {
     const type = this.type();
     const component = this.store.props.nodeTypes()[type] ?? builtinNodeTypes[type];
     if (!component) {
-      console.warn(`[@hesh/angular-flow] Node type "${type}" not found. Using fallback type "default".`);
+      const message = errorMessages['error003'](type);
+      console.warn(`[@hesh/angular-flow] ${message} Using fallback type "default".`);
+      queueMicrotask(() => this.store.onError('003', message));
       return DefaultNodeComponent;
     }
     return component;
@@ -239,30 +245,8 @@ export class NodeWrapperComponent {
 
   private createDrag(): XYDragInstance {
     const store = this.store;
-    const props = store.props;
     return XYDrag<Node>({
-      getStoreItems: () => ({
-        nodes: props.nodes(),
-        nodeLookup: store.getNodeLookup() as never,
-        edges: props.edges(),
-        nodeExtent: props.nodeExtent(),
-        snapGrid: props.snapGrid(),
-        snapToGrid: props.snapToGrid(),
-        nodeOrigin: props.nodeOrigin(),
-        multiSelectionActive: store.multiSelectionActive(),
-        domNode: store.domNode,
-        transform: store.transform(),
-        autoPanOnNodeDrag: props.autoPanOnNodeDrag(),
-        nodesDraggable: props.nodesDraggable(),
-        selectNodesOnDrag: true,
-        nodeDragThreshold: 1,
-        panBy: (delta) => store.panBy(delta),
-        unselectNodesAndEdges: (params) => store.unselectNodesAndEdges(params as never),
-        updateNodePositions: (dragItems, dragging) => store.updateNodePositions(dragItems as never, dragging),
-        onNodeDragStart: (event, node, nodes) => props.nodeDragStart.emit({ event, node, nodes }),
-        onNodeDrag: (event, node, nodes) => props.nodeDrag.emit({ event, node, nodes }),
-        onNodeDragStop: (event, node, nodes) => props.nodeDragStop.emit({ event, node, nodes }),
-      }),
+      getStoreItems: () => store.dragStoreItems(),
       onNodeMouseDown: (id) => store.handleNodeSelection(id),
     });
   }
@@ -291,6 +275,10 @@ export class NodeWrapperComponent {
       this.store.handleNodeSelection(node.id, { toggle: true, multi });
     }
     this.store.props.nodeClick.emit({ event, node });
+  }
+
+  protected emitMouse(output: { emit(value: { event: MouseEvent; node: Node }): void }, event: MouseEvent): void {
+    output.emit({ event, node: this.node().internals.userNode as Node });
   }
 
   onDoubleClick(event: MouseEvent): void {

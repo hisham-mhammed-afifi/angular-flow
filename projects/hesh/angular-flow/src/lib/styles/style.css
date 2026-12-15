@@ -652,3 +652,13 @@ svg.xy-flow__connectionline {
 .xy-flow__minimap-svg {
   display: block;
 }
+
+/* Reconnect anchors sit inside the zero-size edge element. */
+.xy-flow__edge .xy-flow__edgeupdater {
+  pointer-events: all;
+  cursor: move;
+}
+
+.xy-flow__handle.clickconnecting {
+  box-shadow: 0 0 0 3px rgba(85, 221, 153, 0.5);
+}

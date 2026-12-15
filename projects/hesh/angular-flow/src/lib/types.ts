@@ -1,4 +1,4 @@
-import type { InputSignal, ModelSignal, OutputEmitterRef, Signal, Type } from '@angular/core';
+import type { InputSignal, ModelSignal, OutputEmitterRef, Signal, TemplateRef, Type } from '@angular/core';
 import type {
   Connection,
   ConnectionLineType,
@@ -6,6 +6,7 @@ import type {
   CoordinateExtent,
   EdgeBase,
   EdgeChange,
+  ConnectionInProgress,
   FinalConnectionState,
   FitViewOptionsBase,
   HandleType,
@@ -14,7 +15,10 @@ import type {
   NodeBase,
   NodeChange,
   NodeOrigin,
+  OnBeforeDeleteBase,
   OnConnectStartParams,
+  Position,
+  SelectionMode,
   SnapGrid,
   Viewport,
 } from '@xyflow/system';
@@ -38,6 +42,8 @@ export type Edge<
   label?: string;
   class?: string;
   style?: Record<string, string | number>;
+  /** Whether the edge ends can be dragged to other handles. Overrides `edgesReconnectable`. */
+  reconnectable?: boolean | 'source' | 'target';
 };
 
 export type InternalNode<NodeType extends Node = Node> = InternalNodeBase<NodeType>;
@@ -77,6 +83,75 @@ export interface ConnectStartEvent {
 export interface ConnectEndEvent {
   event: MouseEvent | TouchEvent;
   connectionState: FinalConnectionState<InternalNode>;
+}
+
+export interface ReconnectEvent {
+  oldEdge: Edge;
+  newConnection: Connection;
+}
+
+export interface ReconnectStartEvent {
+  event: MouseEvent | TouchEvent;
+  edge: Edge;
+  handleType: HandleType;
+}
+
+export interface ReconnectEndEvent {
+  event: MouseEvent | TouchEvent;
+  edge: Edge;
+  handleType: HandleType;
+  connectionState: FinalConnectionState<InternalNode>;
+}
+
+export interface SelectionDragEvent {
+  event: MouseEvent | TouchEvent;
+  nodes: Node[];
+}
+
+export interface SelectionContextMenuEvent {
+  event: MouseEvent;
+  nodes: Node[];
+}
+
+export interface SelectionChangeEvent {
+  nodes: Node[];
+  edges: Edge[];
+}
+
+export interface ClickConnectStartEvent {
+  event: MouseEvent;
+  params: { nodeId: string; handleId: string | null; handleType: HandleType };
+}
+
+export interface ClickConnectEndEvent {
+  event: MouseEvent;
+  connectionState: FinalConnectionState<InternalNode>;
+}
+
+export interface FlowErrorEvent {
+  id: string;
+  message: string;
+}
+
+/** Called before elements are deleted. Return `false` to cancel, or the subset that may be deleted. */
+export type BeforeDelete = OnBeforeDeleteBase<Node, Edge>;
+
+/** What a `ngFlowConnectionLine` template receives as its implicit context. */
+export interface ConnectionLineTemplateContext {
+  fromX: number;
+  fromY: number;
+  toX: number;
+  toY: number;
+  fromPosition: Position;
+  toPosition: Position;
+  fromNode: InternalNode;
+  fromHandle: ConnectionInProgress['fromHandle'];
+  toNode: InternalNode | null;
+  toHandle: ConnectionInProgress['fromHandle'] | null;
+  connectionStatus: 'valid' | 'invalid' | null;
+  connectionLineType: ConnectionLineType;
+  connectionLineStyle: Record<string, string | number> | undefined;
+  pointer: { x: number; y: number };
 }
 
 export interface DeleteEvent {
@@ -120,6 +195,17 @@ export interface FlowProps {
   multiSelectionKeyCode: Signal<string | string[] | null>;
   autoPanOnNodeDrag: Signal<boolean>;
   autoPanOnConnect: Signal<boolean>;
+  edgesReconnectable: Signal<boolean>;
+  reconnectRadius: Signal<number>;
+  connectOnClick: Signal<boolean>;
+  selectionMode: Signal<SelectionMode | `${SelectionMode}`>;
+  selectionOnDrag: Signal<boolean>;
+  autoPanOnSelection: Signal<boolean>;
+  panOnDrag: Signal<boolean | number[]>;
+  connectionLineStyle: Signal<Record<string, string | number> | undefined>;
+  connectionLineContainerStyle: Signal<Record<string, string | number> | undefined>;
+  connectionLineTemplate: Signal<TemplateRef<{ $implicit: ConnectionLineTemplateContext }> | undefined>;
+  beforeDelete: Signal<BeforeDelete | undefined>;
 
   nodeChanges: OutputEmitterRef<NodeChange<Node>[]>;
   edgeChanges: OutputEmitterRef<EdgeChange<Edge>[]>;
@@ -132,6 +218,28 @@ export interface FlowProps {
   nodeDrag: OutputEmitterRef<NodeDragEvent>;
   nodeDragStop: OutputEmitterRef<NodeDragEvent>;
   edgeClick: OutputEmitterRef<EdgeMouseEvent>;
+  edgeDoubleClick: OutputEmitterRef<EdgeMouseEvent>;
+  edgeContextMenu: OutputEmitterRef<EdgeMouseEvent>;
+  edgeMouseEnter: OutputEmitterRef<EdgeMouseEvent>;
+  edgeMouseMove: OutputEmitterRef<EdgeMouseEvent>;
+  edgeMouseLeave: OutputEmitterRef<EdgeMouseEvent>;
+  nodeMouseEnter: OutputEmitterRef<NodeMouseEvent>;
+  nodeMouseMove: OutputEmitterRef<NodeMouseEvent>;
+  nodeMouseLeave: OutputEmitterRef<NodeMouseEvent>;
+  nodeContextMenu: OutputEmitterRef<NodeMouseEvent>;
+  reconnect: OutputEmitterRef<ReconnectEvent>;
+  reconnectStart: OutputEmitterRef<ReconnectStartEvent>;
+  reconnectEnd: OutputEmitterRef<ReconnectEndEvent>;
+  clickConnectStart: OutputEmitterRef<ClickConnectStartEvent>;
+  clickConnectEnd: OutputEmitterRef<ClickConnectEndEvent>;
+  selectionDragStart: OutputEmitterRef<SelectionDragEvent>;
+  selectionDrag: OutputEmitterRef<SelectionDragEvent>;
+  selectionDragStop: OutputEmitterRef<SelectionDragEvent>;
+  selectionContextMenu: OutputEmitterRef<SelectionContextMenuEvent>;
+  nodesDelete: OutputEmitterRef<Node[]>;
+  edgesDelete: OutputEmitterRef<Edge[]>;
+  delete: OutputEmitterRef<DeleteEvent>;
+  error: OutputEmitterRef<FlowErrorEvent>;
 }
 
 /** Handle type re-export for convenience. */

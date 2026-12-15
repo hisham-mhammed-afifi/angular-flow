@@ -52,3 +52,5 @@ app-root { display: flex; flex-direction: column; height: 100vh; }
 .chat-node__add:hover { border-color: #a855f7; color: #a855f7; }
 .chat-node .xy-flow__handle { width: 10px; height: 10px; background: #fff; border: 2px solid #64748b; }
 .chat-node .xy-flow__handle.connectingto, .chat-node .xy-flow__handle:hover { border-color: #6366f1; }
+.limited-node { padding: 10px 14px; background: #fff; border: 1px solid #94a3b8; border-radius: 6px; font-size: 12px; }
+.limited-node.selected { border-color: #4f46e5; }

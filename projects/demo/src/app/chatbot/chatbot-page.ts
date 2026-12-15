@@ -8,8 +8,11 @@ import {
   PanelComponent,
   type Connection,
   type DefaultEdgeOptions,
+  type ConnectEndEvent,
   type Edge,
   type IsValidConnection,
+  type ReconnectEndEvent,
+  type ReconnectStartEvent,
 } from '@hesh/angular-flow';
 
 import { chatNodeTypes, paletteItems, type ChatNode, type ChatNodeData } from './chatbot-nodes';
@@ -63,7 +66,11 @@ const DND_TYPE = 'application/x-chatbot-node';
       }
       <div class="hint">
         <p><b>Connect:</b> drag from a dot to another dot.</p>
-        <p><b>Select many:</b> Shift + drag on the canvas.</p>
+        <p><b>Reconnect:</b> drag the end of a link to another dot. Drop it on the canvas to delete it.</p>
+        <p><b>New block:</b> drop a link on the empty canvas.</p>
+        <p><b>Click to connect:</b> click a dot, then another.</p>
+        <p><b>Select many:</b> Shift + drag on the canvas, then drag the box.</p>
+        <p><b>Pan:</b> hold Space and drag.</p>
         <p><b>Delete:</b> select, then Backspace / Delete.</p>
       </div>
     </aside>
@@ -75,6 +82,9 @@ const DND_TYPE = 'application/x-chatbot-node';
         [nodeTypes]="nodeTypes"
         [defaultEdgeOptions]="defaultEdgeOptions"
         [isValidConnection]="isValidConnection"
+        (reconnectStart)="onReconnectStart($event)"
+        (reconnectEnd)="onReconnectEnd($event)"
+        (connectEnd)="onConnectEnd($event)"
         (connect)="lastEvent.set('Connected ' + describe($event))"
         (delete)="lastEvent.set('Deleted ' + $event.nodes.length + ' node(s), ' + $event.edges.length + ' edge(s)')"
         fitView
@@ -132,13 +142,54 @@ export class ChatbotPage {
     markerEnd: { type: MarkerType.ArrowClosed, width: 18, height: 18 },
   };
 
+  /** The edge whose end is being dragged, if any. It does not count as an existing link. */
+  private readonly reconnecting = signal<Edge | null>(null);
+
   /** No self-loops, and a source handle can only lead to one block. */
   readonly isValidConnection: IsValidConnection<Edge> = (connection) => {
     if (connection.source === connection.target) return false;
+    const moving = this.reconnecting();
     return !this.edges().some(
-      (e) => e.source === connection.source && (e.sourceHandle ?? null) === (connection.sourceHandle ?? null),
+      (e) =>
+        e.id !== moving?.id &&
+        e.source === connection.source &&
+        (e.sourceHandle ?? null) === (connection.sourceHandle ?? null),
     );
   };
+
+  onReconnectStart({ edge }: ReconnectStartEvent): void {
+    this.reconnecting.set(edge);
+  }
+
+  /** "Delete edge on drop": an edge end that is dropped on the empty canvas removes the link. */
+  onReconnectEnd({ edge, connectionState }: ReconnectEndEvent): void {
+    this.reconnecting.set(null);
+    if (connectionState.isValid) {
+      this.lastEvent.set('Link moved');
+      return;
+    }
+    this.edges.update((edges) => edges.filter((e) => e.id !== edge.id));
+    this.lastEvent.set('Link deleted');
+  }
+
+  /** "Add node on edge drop": a new link that ends on the empty canvas creates a message block there. */
+  onConnectEnd({ event, connectionState }: ConnectEndEvent): void {
+    if (this.reconnecting() || connectionState.isValid || !connectionState.fromHandle) return;
+    if (connectionState.fromHandle.type !== 'source') return;
+    const point = 'changedTouches' in event ? event.changedTouches[0] : event;
+    const position = this.flow().screenToFlowPosition({ x: point.clientX, y: point.clientY });
+    const id = `message-${crypto.randomUUID().slice(0, 8)}`;
+    const { nodeId, id: handleId } = connectionState.fromHandle;
+    this.nodes.update((nodes) => [
+      ...nodes,
+      { id, type: 'message', position: { x: position.x, y: position.y - 30 }, data: { text: 'New message' } },
+    ]);
+    this.edges.update((edges) => [
+      ...edges,
+      { ...this.defaultEdgeOptions, id: `e-${nodeId}-${id}`, source: nodeId, sourceHandle: handleId, target: id },
+    ]);
+    this.lastEvent.set('Added a message block');
+  }
 
   readonly selectedNode = computed(() => {
     const selected = this.nodes().filter((n) => n.selected);

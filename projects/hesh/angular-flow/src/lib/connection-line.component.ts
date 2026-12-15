@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Directive, computed, inject } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ConnectionLineType,
   createMarkerIds,
@@ -9,16 +10,50 @@ import {
 } from '@xyflow/system';
 
 import { FlowStore } from './flow-store';
+import type { ConnectionLineTemplateContext } from './types';
+
+/**
+ * Marks an `<ng-template>` as the connection line of a flow, like React Flow's `connectionLineComponent`:
+ *
+ * ```html
+ * <ng-flow>
+ *   <ng-template ngFlowConnectionLine let-line>
+ *     <svg:path [attr.d]="'M' + line.fromX + ',' + line.fromY + ' L' + line.toX + ',' + line.toY" />
+ *   </ng-template>
+ * </ng-flow>
+ * ```
+ *
+ * SVG elements inside the template need the `svg:` prefix.
+ */
+@Directive({ selector: 'ng-template[ngFlowConnectionLine]' })
+export class ConnectionLineTemplateDirective {
+  static ngTemplateContextGuard(
+    _dir: ConnectionLineTemplateDirective,
+    _ctx: unknown,
+  ): _ctx is { $implicit: ConnectionLineTemplateContext } {
+    return true;
+  }
+}
 
 /** The line drawn while the user drags a new connection out of a handle. @internal */
 @Component({
   selector: 'ng-flow-connection-line',
+  imports: [NgTemplateOutlet],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    @if (path(); as d) {
-      <svg class="xy-flow__connectionline">
+    @if (connection().inProgress) {
+      <svg class="xy-flow__connectionline" [style]="store.props.connectionLineContainerStyle() ?? null">
         <g class="xy-flow__connection" [class]="statusClass()">
-          <path class="xy-flow__connection-path" [attr.d]="d" fill="none" />
+          @if (template(); as tpl) {
+            <ng-container *ngTemplateOutlet="tpl; context: { $implicit: context() }" />
+          } @else {
+            <path
+              class="xy-flow__connection-path"
+              [attr.d]="path()"
+              [style]="store.props.connectionLineStyle() ?? null"
+              fill="none"
+            />
+          }
         </g>
       </svg>
     }
@@ -26,11 +61,35 @@ import { FlowStore } from './flow-store';
   host: { style: 'display: contents' },
 })
 export class ConnectionLineComponent {
-  private readonly store = inject(FlowStore);
+  protected readonly store = inject(FlowStore);
+
+  protected readonly connection = this.store.connection;
+  protected readonly template = computed(() => this.store.props.connectionLineTemplate());
 
   readonly statusClass = computed(() => {
     const isValid = this.store.connection().isValid;
     return isValid === true ? 'valid' : isValid === false ? 'invalid' : '';
+  });
+
+  protected readonly context = computed<ConnectionLineTemplateContext | null>(() => {
+    const c = this.store.connection();
+    if (!c.inProgress) return null;
+    return {
+      fromX: c.from.x,
+      fromY: c.from.y,
+      toX: c.to.x,
+      toY: c.to.y,
+      fromPosition: c.fromPosition,
+      toPosition: c.toPosition,
+      fromNode: c.fromNode,
+      fromHandle: c.fromHandle,
+      toNode: c.toNode,
+      toHandle: c.toHandle,
+      connectionStatus: c.isValid === true ? 'valid' : c.isValid === false ? 'invalid' : null,
+      connectionLineType: this.store.props.connectionLineType(),
+      connectionLineStyle: this.store.props.connectionLineStyle(),
+      pointer: c.pointer,
+    };
   });
 
   readonly path = computed<string | null>(() => {

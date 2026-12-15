@@ -5,8 +5,10 @@ import {
   ElementRef,
   ViewEncapsulation,
   afterNextRender,
+  TemplateRef,
   booleanAttribute,
   computed,
+  contentChild,
   effect,
   inject,
   input,
@@ -22,9 +24,15 @@ import {
   ConnectionLineType,
   ConnectionMode,
   PanOnScrollMode,
+  SelectionMode,
   XYPanZoom,
+  calcAutoPan,
+  getEventPosition,
   infiniteExtent,
   isInputDOMNode,
+  isLeftClickPan,
+  pointToRendererPoint,
+  rendererPointToPoint,
   type Connection,
   type CoordinateExtent,
   type EdgeChange,
@@ -38,14 +46,31 @@ import {
 } from '@xyflow/system';
 
 import { ActiveFlowRegistry } from './active-flow';
-import { ConnectionLineComponent, MarkerDefinitionsComponent } from './connection-line.component';
+import {
+  ConnectionLineComponent,
+  ConnectionLineTemplateDirective,
+  MarkerDefinitionsComponent,
+} from './connection-line.component';
 import { EdgeWrapperComponent } from './edge-wrapper.component';
 import { FlowStore, LIB } from './flow-store';
 import { FlowService } from './flow.service';
 import { NodeWrapperComponent } from './node-wrapper.component';
+import { NodesSelectionComponent } from './nodes-selection.component';
+import { matchesKey } from './utils';
 import type {
+  BeforeDelete,
+  ClickConnectEndEvent,
+  ClickConnectStartEvent,
   ColorMode,
   ConnectEndEvent,
+  ConnectionLineTemplateContext,
+  FlowErrorEvent,
+  ReconnectEndEvent,
+  ReconnectEvent,
+  ReconnectStartEvent,
+  SelectionChangeEvent,
+  SelectionContextMenuEvent,
+  SelectionDragEvent,
   ConnectStartEvent,
   DefaultEdgeOptions,
   DeleteEvent,
@@ -73,7 +98,13 @@ import type {
  */
 @Component({
   selector: 'ng-flow',
-  imports: [NodeWrapperComponent, EdgeWrapperComponent, ConnectionLineComponent, MarkerDefinitionsComponent],
+  imports: [
+    NodeWrapperComponent,
+    EdgeWrapperComponent,
+    ConnectionLineComponent,
+    MarkerDefinitionsComponent,
+    NodesSelectionComponent,
+  ],
   providers: [FlowStore, FlowService],
   changeDetection: ChangeDetectionStrategy.OnPush,
   encapsulation: ViewEncapsulation.None,
@@ -82,14 +113,18 @@ import type {
       <div
         #pane
         class="xy-flow__pane xy-flow__container"
-        [class.draggable]="panOnDrag() !== false && !selectionRect()"
+        [class.draggable]="paneDraggable()"
         [class.dragging]="store.paneDragging()"
-        [class.selection]="!!selectionRect()"
+        [class.selection]="isSelecting()"
         (click)="onPaneClick($event)"
-        (contextmenu)="paneContextMenu.emit($event)"
+        (contextmenu)="onPaneContextMenu($event)"
+        (wheel)="onPaneWheel($event)"
+        (pointerenter)="onPanePointerEnter($event)"
+        (pointerleave)="paneMouseLeave.emit($event)"
         (pointerdown)="onPanePointerDown($event)"
         (pointermove)="onPanePointerMove($event)"
         (pointerup)="onPanePointerUp($event)"
+        (pointercancel)="onPanePointerCancel($event)"
       >
         <div class="xy-flow__viewport xyflow__viewport xy-flow__container" [style.transform]="viewportTransform()">
           <div class="xy-flow__edges">
@@ -104,6 +139,9 @@ import type {
             }
           </div>
         </div>
+        @if (store.nodesSelectionActive() && !store.userSelectionActive()) {
+          <ng-flow-nodes-selection />
+        }
         @if (selectionRect(); as rect) {
           <div
             class="xy-flow__selection xy-flow__container"
@@ -146,6 +184,8 @@ export class FlowComponent implements FlowProps {
   readonly minZoom = input(0.5, { transform: numberAttribute });
   readonly maxZoom = input(2, { transform: numberAttribute });
   readonly defaultViewport = input<Viewport>({ x: 0, y: 0, zoom: 1 });
+  /** The viewport. Use `[(viewport)]` to read it and to move the canvas from the outside. */
+  readonly viewport = model<Viewport | undefined>(undefined);
   readonly translateExtent = input<CoordinateExtent>(infiniteExtent);
   readonly panOnDrag = input<boolean | number[]>(true);
   readonly panOnScroll = input(false, { transform: booleanAttribute });
@@ -158,6 +198,16 @@ export class FlowComponent implements FlowProps {
 
   // --- interaction -----------------------------------------------------------------------------
   readonly nodesDraggable = input(true, { transform: booleanAttribute });
+  /** Draw a selection box by dragging on the pane, without holding the selection key. Needs `panOnDrag` without the left button. */
+  readonly selectionOnDrag = input(false, { transform: booleanAttribute });
+  /** `full`: only nodes completely inside the box are selected. `partial`: nodes touched by the box too. */
+  readonly selectionMode = input<SelectionMode | `${SelectionMode}`>(SelectionMode.Full);
+  /** Pan the pane with the left mouse button while this key is held. Default Space. */
+  readonly panActivationKeyCode = input<string | string[] | null>('Space');
+  /** Zoom with the wheel while this key is held. Default Meta on macOS, Control elsewhere. */
+  readonly zoomActivationKeyCode = input<string | string[] | null>(defaultZoomActivationKey());
+  /** Scroll the pane when the pointer is near its edge while drawing a selection box. */
+  readonly autoPanOnSelection = input(true, { transform: booleanAttribute });
   readonly nodesConnectable = input(true, { transform: booleanAttribute });
   readonly elementsSelectable = input(true, { transform: booleanAttribute });
   readonly snapToGrid = input(false, { transform: booleanAttribute });
@@ -183,6 +233,20 @@ export class FlowComponent implements FlowProps {
   readonly isValidConnection = input<IsValidConnection<Edge>>();
   /** Add an edge automatically when the user connects two handles. Default `true`. */
   readonly autoConnect = input(true, { transform: booleanAttribute });
+  /** Edge ends can be dragged to other handles. A single edge can override it with `edge.reconnectable`. */
+  readonly edgesReconnectable = input(true, { transform: booleanAttribute });
+  /** Size of the area around an edge end that grabs the pointer, in pixels. */
+  readonly reconnectRadius = input(10, { transform: numberAttribute });
+  /** Connect two handles by clicking one and then the other. Default `true`. */
+  readonly connectOnClick = input(true, { transform: booleanAttribute });
+  /** Styles of the default connection line path. */
+  readonly connectionLineStyle = input<Record<string, string | number>>();
+  /** Styles of the `<svg>` that holds the connection line. */
+  readonly connectionLineContainerStyle = input<Record<string, string | number>>();
+  /** Runs before elements are deleted. Return `false` to cancel, or the nodes and edges that may be deleted. */
+  readonly beforeDelete = input<BeforeDelete>();
+  /** A custom connection line, as `<ng-template ngFlowConnectionLine let-line>`. */
+  readonly connectionLineTemplate = contentChild(ConnectionLineTemplateDirective, { read: TemplateRef });
 
   // --- appearance ------------------------------------------------------------------------------
   readonly colorMode = input<ColorMode>('light');
@@ -201,6 +265,36 @@ export class FlowComponent implements FlowProps {
   readonly nodeDrag = output<NodeDragEvent>();
   readonly nodeDragStop = output<NodeDragEvent>();
   readonly edgeClick = output<EdgeMouseEvent>();
+  readonly edgeDoubleClick = output<EdgeMouseEvent>();
+  readonly edgeContextMenu = output<EdgeMouseEvent>();
+  readonly edgeMouseEnter = output<EdgeMouseEvent>();
+  readonly edgeMouseMove = output<EdgeMouseEvent>();
+  readonly edgeMouseLeave = output<EdgeMouseEvent>();
+  readonly nodeMouseEnter = output<NodeMouseEvent>();
+  readonly nodeMouseMove = output<NodeMouseEvent>();
+  readonly nodeMouseLeave = output<NodeMouseEvent>();
+  readonly nodeContextMenu = output<NodeMouseEvent>();
+  readonly reconnect = output<ReconnectEvent>();
+  readonly reconnectStart = output<ReconnectStartEvent>();
+  readonly reconnectEnd = output<ReconnectEndEvent>();
+  readonly clickConnectStart = output<ClickConnectStartEvent>();
+  readonly clickConnectEnd = output<ClickConnectEndEvent>();
+  readonly selectionStart = output<PointerEvent>();
+  readonly selectionEnd = output<PointerEvent>();
+  readonly selectionDragStart = output<SelectionDragEvent>();
+  readonly selectionDrag = output<SelectionDragEvent>();
+  readonly selectionDragStop = output<SelectionDragEvent>();
+  readonly selectionContextMenu = output<SelectionContextMenuEvent>();
+  /** Emits when the selected nodes or edges change. */
+  readonly selectionChange = output<SelectionChangeEvent>();
+  readonly paneMouseEnter = output<PointerEvent>();
+  readonly paneMouseMove = output<PointerEvent>();
+  readonly paneMouseLeave = output<PointerEvent>();
+  readonly paneScroll = output<WheelEvent>();
+  readonly nodesDelete = output<Node[]>();
+  readonly edgesDelete = output<Edge[]>();
+  /** Something went wrong, e.g. an edge points at a missing node or handle. */
+  readonly error = output<FlowErrorEvent>();
   readonly paneClick = output<MouseEvent>();
   readonly paneContextMenu = output<MouseEvent>();
   readonly moveStart = output<ViewportEvent>();
@@ -223,9 +317,16 @@ export class FlowComponent implements FlowProps {
   private readonly pane = viewChild.required<ElementRef<HTMLDivElement>>('pane');
 
   protected readonly selectionRect = signal<Rect | null>(null);
-  private selectionStart: XYPosition | null = null;
+  /** Where the selection box started, in flow coordinates, so it stays put while the pane auto-pans. */
+  private selectionStartFlow: XYPosition | null = null;
   private selectionAdditive = false;
+  private selectionInProgress = false;
+  private containerBounds: DOMRect | null = null;
+  private pointerPosition: XYPosition = { x: 0, y: 0 };
+  private autoPanId = 0;
   private suppressNextPaneClick = false;
+  /** A connection was dropped on the pane: the click that follows is not a pane click. */
+  private connectionEndedOnPane = false;
   private fitViewDone = false;
 
   protected readonly viewportTransform = computed(() => {
@@ -238,10 +339,24 @@ export class FlowComponent implements FlowProps {
     return ['xy-flow', 'ng-flow', mode === 'system' ? '' : mode].filter(Boolean).join(' ');
   });
 
+  /** While the pan key is held, the pane pans with the left button and the wheel scrolls it. */
+  private readonly effectivePanOnDrag = computed(() => this.store.panActivationKeyPressed() || this.panOnDrag());
+  private readonly effectivePanOnScroll = computed(() => this.store.panActivationKeyPressed() || this.panOnScroll());
+  private readonly selectionOnDragActive = computed(
+    () => this.selectionOnDrag() && !isLeftClickPan(this.effectivePanOnDrag()),
+  );
+  /** True when dragging on the pane draws a selection box. */
+  protected readonly isSelecting = computed(
+    () => this.store.selectionKeyPressed() || this.store.userSelectionActive() || this.selectionOnDragActive(),
+  );
+  protected readonly paneDraggable = computed(() => {
+    const panOnDrag = this.effectivePanOnDrag();
+    return panOnDrag === true || (Array.isArray(panOnDrag) && panOnDrag.includes(0));
+  });
+
   constructor() {
     this.store.props = this;
     this.store.domNode = this.host;
-    this.store.transform.set([this.defaultViewport().x, this.defaultViewport().y, this.defaultViewport().zoom]);
 
     const destroyRef = inject(DestroyRef);
 
@@ -257,12 +372,14 @@ export class FlowComponent implements FlowProps {
       this.store.width.set(this.host.offsetWidth);
       this.store.height.set(this.host.offsetHeight);
 
+      const initial = this.viewport() ?? this.defaultViewport();
+      this.store.transform.set([initial.x, initial.y, initial.zoom]);
       this.store.panZoom = XYPanZoom({
         domNode: this.renderer().nativeElement,
         minZoom: this.minZoom(),
         maxZoom: this.maxZoom(),
         translateExtent: this.translateExtent(),
-        viewport: this.defaultViewport(),
+        viewport: initial,
         onDraggingChange: (dragging) => this.store.paneDragging.set(dragging),
         onPanZoomStart: (event, viewport) => this.moveStart.emit({ event, viewport }),
         onPanZoom: (event, viewport) => this.move.emit({ event, viewport }),
@@ -271,7 +388,10 @@ export class FlowComponent implements FlowProps {
       this.store.panZoomReady.set(true);
       this.init.emit(this.api);
 
-      destroyRef.onDestroy(() => resizeObserver?.disconnect());
+      destroyRef.onDestroy(() => {
+        resizeObserver?.disconnect();
+        this.cleanupAutoPan();
+      });
     });
 
     // Keep the pan/zoom behaviour in sync with the inputs.
@@ -282,22 +402,41 @@ export class FlowComponent implements FlowProps {
         noWheelClassName: 'nowheel',
         noPanClassName: 'nopan',
         preventScrolling: this.preventScrolling(),
-        panOnScroll: this.panOnScroll(),
-        panOnDrag: this.panOnDrag(),
+        panOnScroll: this.effectivePanOnScroll(),
+        panOnDrag: this.effectivePanOnDrag(),
         panOnScrollMode: this.panOnScrollMode(),
         panOnScrollSpeed: this.panOnScrollSpeed(),
-        userSelectionActive: this.store.selectionKeyPressed() || !!this.selectionRect(),
+        userSelectionActive: this.isSelecting(),
         zoomOnPinch: this.zoomOnPinch(),
         zoomOnScroll: this.zoomOnScroll(),
         zoomOnDoubleClick: this.zoomOnDoubleClick(),
-        zoomActivationKeyPressed: false,
+        panActivationKeyPressed: this.store.panActivationKeyPressed(),
+        zoomActivationKeyPressed: this.store.zoomActivationKeyPressed(),
         lib: LIB,
         connectionInProgress: this.store.connection().inProgress,
         paneDragThreshold: 1,
-        onTransformChange: (transform: [number, number, number]) => this.store.transform.set(transform),
+        onTransformChange: (transform: [number, number, number]) => {
+          this.store.transform.set(transform);
+          const current = this.viewport();
+          if (!current || current.x !== transform[0] || current.y !== transform[1] || current.zoom !== transform[2]) {
+            this.viewport.set({ x: transform[0], y: transform[1], zoom: transform[2] });
+          }
+        },
         onPaneContextMenu: (event: MouseEvent) => this.paneContextMenu.emit(event),
       };
       untracked(() => panZoom.update(options));
+    });
+
+    // `[(viewport)]`: move the canvas when the bound viewport differs from the current one.
+    effect(() => {
+      const viewport = this.viewport();
+      if (!viewport || !this.store.panZoomReady()) return;
+      untracked(() => {
+        const [x, y, zoom] = this.store.transform();
+        if (viewport.x === x && viewport.y === y && viewport.zoom === zoom) return;
+        this.store.panZoom!.syncViewport(viewport);
+        this.store.transform.set([viewport.x, viewport.y, viewport.zoom]);
+      });
     });
 
     effect(() => {
@@ -319,7 +458,22 @@ export class FlowComponent implements FlowProps {
       untracked(() => void this.store.fitView(options));
     });
 
-    // Keyboard: delete, selection box key, multi-selection key. Only the active flow reacts to keys.
+    // `(selectionChange)`: emit when the set of selected nodes or edges changes.
+    let previousSelection = '';
+    effect(() => {
+      const nodes = this.nodes().filter((n) => n.selected);
+      const edges = this.edges().filter((e) => e.selected);
+      const key = nodes.map((n) => n.id).join(',') + '|' + edges.map((e) => e.id).join(',');
+      untracked(() => {
+        // the selection box only makes sense while nodes are selected
+        if (!nodes.length && this.store.nodesSelectionActive()) this.store.nodesSelectionActive.set(false);
+        if (key === previousSelection) return;
+        previousSelection = key;
+        this.selectionChange.emit({ nodes, edges });
+      });
+    });
+
+    // Keyboard: delete, selection / multi-selection / pan / zoom keys. Only the active flow reacts to keys.
     // Listeners are added after render, so nothing touches `document` or `window` on the server.
     const flowId = this.store.flowId;
     this.registry.register(flowId);
@@ -357,6 +511,8 @@ export class FlowComponent implements FlowProps {
   private resetKeys(): void {
     this.store.selectionKeyPressed.set(false);
     this.store.multiSelectionActive.set(false);
+    this.store.panActivationKeyPressed.set(false);
+    this.store.zoomActivationKeyPressed.set(false);
   }
 
   // --- public API (also available on `api`) ----------------------------------------------------
@@ -382,30 +538,29 @@ export class FlowComponent implements FlowProps {
 
   // --- keyboard --------------------------------------------------------------------------------
 
-  private matches(key: string, codes: string | string[] | null): boolean {
-    if (!codes) return false;
-    return (Array.isArray(codes) ? codes : [codes]).includes(key);
-  }
-
   private onKeyDown(event: KeyboardEvent): void {
     if (!this.registry.isActive(this.store.flowId)) return;
-    if (this.matches(event.key, this.selectionKeyCode())) this.store.selectionKeyPressed.set(true);
-    if (this.matches(event.key, this.multiSelectionKeyCode())) this.store.multiSelectionActive.set(true);
+    if (matchesKey(event, this.selectionKeyCode())) this.store.selectionKeyPressed.set(true);
+    if (matchesKey(event, this.multiSelectionKeyCode())) this.store.multiSelectionActive.set(true);
+    if (matchesKey(event, this.zoomActivationKeyCode())) this.store.zoomActivationKeyPressed.set(true);
+    if (matchesKey(event, this.panActivationKeyCode()) && !isInputDOMNode(event)) {
+      this.store.panActivationKeyPressed.set(true);
+    }
 
-    if (this.matches(event.key, this.deleteKeyCode()) && !isInputDOMNode(event) && this.store.interactive()) {
+    if (matchesKey(event, this.deleteKeyCode()) && !isInputDOMNode(event) && this.store.interactive()) {
       const hasSelection =
         this.nodes().some((n) => n.selected && n.deletable !== false) ||
         this.edges().some((e) => e.selected && e.deletable !== false);
       if (!hasSelection) return;
-      void this.store.deleteSelected().then((deleted) => {
-        if (deleted.nodes.length || deleted.edges.length) this.delete.emit(deleted);
-      });
+      void this.store.deleteSelected();
     }
   }
 
   private onKeyUp(event: KeyboardEvent): void {
-    if (this.matches(event.key, this.selectionKeyCode())) this.store.selectionKeyPressed.set(false);
-    if (this.matches(event.key, this.multiSelectionKeyCode())) this.store.multiSelectionActive.set(false);
+    if (matchesKey(event, this.selectionKeyCode())) this.store.selectionKeyPressed.set(false);
+    if (matchesKey(event, this.multiSelectionKeyCode())) this.store.multiSelectionActive.set(false);
+    if (matchesKey(event, this.zoomActivationKeyCode())) this.store.zoomActivationKeyPressed.set(false);
+    if (matchesKey(event, this.panActivationKeyCode())) this.store.panActivationKeyPressed.set(false);
   }
 
   // --- pane ------------------------------------------------------------------------------------
@@ -415,51 +570,142 @@ export class FlowComponent implements FlowProps {
       this.suppressNextPaneClick = false;
       return;
     }
+    if (this.connectionEndedOnPane) {
+      this.connectionEndedOnPane = false;
+      return;
+    }
+    if (this.store.connection().inProgress) return;
     if (event.target !== this.pane().nativeElement) return;
+    this.store.endClickConnect(event);
     this.paneClick.emit(event);
     if (this.elementsSelectable()) this.store.unselectNodesAndEdges();
+    this.store.nodesSelectionActive.set(false);
+  }
+
+  protected onPaneContextMenu(event: MouseEvent): void {
+    const panOnDrag = this.effectivePanOnDrag();
+    if (Array.isArray(panOnDrag) && panOnDrag.includes(2)) {
+      event.preventDefault();
+      return;
+    }
+    this.paneContextMenu.emit(event);
+  }
+
+  protected onPaneWheel(event: WheelEvent): void {
+    if (event.target === this.pane().nativeElement) this.paneScroll.emit(event);
+  }
+
+  protected onPanePointerEnter(event: PointerEvent): void {
+    if (!this.isSelecting()) this.paneMouseEnter.emit(event);
   }
 
   protected onPanePointerDown(event: PointerEvent): void {
+    this.connectionEndedOnPane = false;
     const pane = this.pane().nativeElement;
+    // touch input pans the pane unless the selection key is held
+    if (event.pointerType === 'touch' && this.panOnDrag() !== false && !this.store.selectionKeyPressed()) return;
     if (
       event.button !== 0 ||
+      !event.isPrimary ||
       event.target !== pane ||
       !this.elementsSelectable() ||
       !this.store.interactive() ||
-      !this.store.selectionKeyPressed()
+      !this.isSelecting()
     ) {
       return;
     }
     pane.setPointerCapture(event.pointerId);
-    const bounds = this.host.getBoundingClientRect();
-    this.selectionStart = { x: event.clientX - bounds.left, y: event.clientY - bounds.top };
+    this.containerBounds = this.host.getBoundingClientRect();
+    const position = getEventPosition(event, this.containerBounds);
+    this.pointerPosition = position;
+    this.selectionStartFlow = pointToRendererPoint(position, this.store.transform());
     this.selectionAdditive = this.store.multiSelectionActive();
-    this.selectionRect.set({ ...this.selectionStart, width: 0, height: 0 });
-    if (!this.selectionAdditive) this.store.unselectNodesAndEdges();
+    this.selectionInProgress = false;
   }
 
   protected onPanePointerMove(event: PointerEvent): void {
-    const start = this.selectionStart;
-    if (!start) return;
-    const bounds = this.host.getBoundingClientRect();
-    const x = event.clientX - bounds.left;
-    const y = event.clientY - bounds.top;
+    const startFlow = this.selectionStartFlow;
+    if (!startFlow || !this.containerBounds) {
+      if (!this.isSelecting()) this.paneMouseMove.emit(event);
+      return;
+    }
+    const position = getEventPosition(event, this.containerBounds);
+    this.pointerPosition = position;
+
+    if (!this.selectionInProgress) {
+      const start = rendererPointToPoint(startFlow, this.store.transform());
+      // a selection box starts after the pointer moved a bit, so a plain click stays a click
+      const required = this.store.selectionKeyPressed() ? 0 : 1;
+      if (Math.hypot(position.x - start.x, position.y - start.y) <= required) return;
+      if (!this.selectionAdditive) this.store.unselectNodesAndEdges();
+      this.selectionInProgress = true;
+      this.store.userSelectionActive.set(true);
+      this.store.nodesSelectionActive.set(false);
+      this.selectionStart.emit(event);
+      if (this.autoPanOnSelection()) this.autoPan();
+    }
+    this.commitSelectionRect(position);
+  }
+
+  /** Draws the box from its start (kept in flow coordinates) to the pointer and selects what is inside. */
+  private commitSelectionRect(pointer: XYPosition): void {
+    const startFlow = this.selectionStartFlow;
+    if (!startFlow) return;
+    const start = rendererPointToPoint(startFlow, this.store.transform());
     const rect: Rect = {
-      x: Math.min(start.x, x),
-      y: Math.min(start.y, y),
-      width: Math.abs(x - start.x),
-      height: Math.abs(y - start.y),
+      x: Math.min(start.x, pointer.x),
+      y: Math.min(start.y, pointer.y),
+      width: Math.abs(pointer.x - start.x),
+      height: Math.abs(pointer.y - start.y),
     };
     this.selectionRect.set(rect);
-    this.store.selectInRect(rect, this.selectionAdditive);
+    this.store.selectInRect(rect, this.selectionAdditive, this.selectionMode() === SelectionMode.Partial);
+  }
+
+  private autoPan = (): void => {
+    if (!this.selectionStartFlow || !this.containerBounds) return;
+    const [x, y] = calcAutoPan(this.pointerPosition, this.containerBounds);
+    void this.store.panBy({ x, y }).then((panned) => {
+      if (!this.selectionStartFlow) return;
+      if (panned && this.selectionInProgress) this.commitSelectionRect(this.pointerPosition);
+      this.autoPanId = requestAnimationFrame(this.autoPan);
+    });
+  };
+
+  private cleanupAutoPan(): void {
+    if (this.autoPanId) cancelAnimationFrame(this.autoPanId);
+    this.autoPanId = 0;
   }
 
   protected onPanePointerUp(event: PointerEvent): void {
-    if (!this.selectionStart) return;
-    this.pane().nativeElement.releasePointerCapture(event.pointerId);
-    this.selectionStart = null;
+    if (!this.selectionStartFlow) {
+      // the connection is still in progress here: XYHandle ends it on the mouseup that follows
+      if (event.target === this.pane().nativeElement && this.store.connection().inProgress) {
+        this.connectionEndedOnPane = true;
+      }
+      return;
+    }
+    const pane = this.pane().nativeElement;
+    if (pane.hasPointerCapture(event.pointerId)) pane.releasePointerCapture(event.pointerId);
+    this.cleanupAutoPan();
+    this.selectionStartFlow = null;
     this.selectionRect.set(null);
-    this.suppressNextPaneClick = true;
+    if (this.selectionInProgress) {
+      this.selectionInProgress = false;
+      this.store.userSelectionActive.set(false);
+      this.suppressNextPaneClick = true;
+      this.selectionEnd.emit(event);
+      this.store.nodesSelectionActive.set(this.nodes().some((n) => n.selected));
+    }
   }
+
+  protected onPanePointerCancel(event: PointerEvent): void {
+    this.onPanePointerUp(event);
+    this.suppressNextPaneClick = false;
+  }
+}
+
+/** Control on macOS is used for the context menu, so the zoom key is Meta there. */
+function defaultZoomActivationKey(): string {
+  return typeof navigator !== 'undefined' && /Mac|iPhone|iPad/i.test(navigator.platform) ? 'Meta' : 'Control';
 }

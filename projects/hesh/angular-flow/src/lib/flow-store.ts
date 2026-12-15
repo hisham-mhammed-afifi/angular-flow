@@ -8,22 +8,30 @@ import {
   getEdgePosition,
   getElementsToRemove,
   getElevatedEdgeZIndex,
+  getConnectionLookupKey,
+  getConnectionsFromLookup,
+  getHostForElement,
   getNodesInside,
   infiniteExtent,
   initialConnection,
   panBy as systemPanBy,
+  reconnectEdge,
   pointToRendererPoint,
   rendererPointToPoint,
   updateAbsolutePositions,
   updateConnectionLookup,
   updateNodeInternals,
+  XYHandle,
   type Connection,
   type ConnectionLookup,
   type ConnectionState,
   type EdgeChange,
   type EdgeLookup,
   type EdgePosition,
+  type HandleType,
   type InternalNodeUpdate,
+  type IsValidConnection,
+  type NodeConnection,
   type NodeChange,
   type NodeDragItem,
   type PanZoomInstance,
@@ -90,6 +98,14 @@ export class FlowStore {
   readonly multiSelectionActive = signal(false);
   readonly selectionKeyPressed = signal(false);
   readonly paneDragging = signal(false);
+  readonly panActivationKeyPressed = signal(false);
+  readonly zoomActivationKeyPressed = signal(false);
+  /** True while the user drags a selection rectangle. */
+  readonly userSelectionActive = signal(false);
+  /** True once a selection box was drawn and nodes are selected: shows the draggable selection box. */
+  readonly nodesSelectionActive = signal(false);
+  /** The handle a click connection started from, see `connectOnClick`. */
+  readonly connectionClickStartHandle = signal<{ nodeId: string; id: string | null; type: HandleType } | null>(null);
   /** Set to false by the lock button in `<ng-flow-controls>`. */
   readonly interactive = signal(true);
 
@@ -116,7 +132,8 @@ export class FlowStore {
     return { nodes, nodesInitialized: result.nodesInitialized };
   });
 
-  private readonly edgesSynced = computed(() => {
+  /** The edges, after the connection lookup was synced with them. */
+  readonly edgesSynced = computed(() => {
     const edges = this.props.edges();
     updateConnectionLookup(this.connectionLookup, this.edgeLookup, edges);
     return edges;
@@ -160,6 +177,7 @@ export class FlowStore {
         sourceHandle: edge.sourceHandle ?? null,
         targetHandle: edge.targetHandle ?? null,
         connectionMode,
+        onError: (id, message) => this.onError(id, message),
       });
       if (!position) continue;
 
@@ -301,6 +319,43 @@ export class FlowStore {
     this.panZoom = null;
   }
 
+  /** The state XYDrag needs. Shared by node drags and the drag of the selection box. */
+  dragStoreItems() {
+    const props = this.props;
+    return {
+      nodes: props.nodes(),
+      nodeLookup: this.getNodeLookup() as never,
+      edges: props.edges(),
+      nodeExtent: props.nodeExtent(),
+      snapGrid: props.snapGrid(),
+      snapToGrid: props.snapToGrid(),
+      nodeOrigin: props.nodeOrigin(),
+      multiSelectionActive: this.multiSelectionActive(),
+      domNode: this.domNode,
+      transform: this.transform(),
+      autoPanOnNodeDrag: props.autoPanOnNodeDrag(),
+      nodesDraggable: props.nodesDraggable(),
+      selectNodesOnDrag: true,
+      nodeDragThreshold: 1,
+      panBy: (delta: XYPosition) => this.panBy(delta),
+      unselectNodesAndEdges: (params?: { nodes?: Node[]; edges?: Edge[] }) => this.unselectNodesAndEdges(params),
+      updateNodePositions: (dragItems: Map<string, NodeDragItem | InternalNode>, dragging?: boolean) =>
+        this.updateNodePositions(dragItems, dragging),
+      onError: (id: string, message: string) => this.onError(id, message),
+      onNodeDragStart: (event: MouseEvent | TouchEvent, node: Node, nodes: Node[]) =>
+        props.nodeDragStart.emit({ event, node, nodes }),
+      onNodeDrag: (event: MouseEvent | TouchEvent, node: Node, nodes: Node[]) =>
+        props.nodeDrag.emit({ event, node, nodes }),
+      onNodeDragStop: (event: MouseEvent | TouchEvent, node: Node, nodes: Node[]) =>
+        props.nodeDragStop.emit({ event, node, nodes }),
+      onSelectionDragStart: (event: MouseEvent | TouchEvent, nodes: Node[]) =>
+        props.selectionDragStart.emit({ event, nodes }),
+      onSelectionDrag: (event: MouseEvent | TouchEvent, nodes: Node[]) => props.selectionDrag.emit({ event, nodes }),
+      onSelectionDragStop: (event: MouseEvent | TouchEvent, nodes: Node[]) =>
+        props.selectionDragStop.emit({ event, nodes }),
+    };
+  }
+
   /** Called by XYDrag while nodes are dragged. */
   updateNodePositions(dragItems: Map<string, NodeDragItem | InternalNode>, dragging = false): void {
     const changes: NodeChange<Node>[] = [];
@@ -366,8 +421,10 @@ export class FlowStore {
     const multiSelection = multi ?? this.multiSelectionActive();
 
     if (!node.selected) {
+      this.nodesSelectionActive.set(false);
       this.selectNodes([id], { additive: multiSelection });
     } else if (toggle && multiSelection) {
+      this.nodesSelectionActive.set(false);
       this.triggerNodeChanges([{ id, type: 'select', selected: false }]);
     }
   }
@@ -385,8 +442,8 @@ export class FlowStore {
   }
 
   /** Selects nodes (and edges between them) inside a rectangle given in pane pixels. */
-  selectInRect(rect: Rect, additive: boolean): void {
-    const inside = getNodesInside(this.getNodeLookup(), rect, this.transform(), false, true);
+  selectInRect(rect: Rect, additive: boolean, partially = false): void {
+    const inside = getNodesInside(this.getNodeLookup(), rect, this.transform(), partially, true);
     const ids = new Set(inside.map((n) => n.id));
     this.selectNodes([...ids], { additive });
     const edgeIds = this.props
@@ -407,7 +464,10 @@ export class FlowStore {
   // Deleting
   // ---------------------------------------------------------------------------------------------
 
-  /** Deletes the given nodes and edges, plus edges connected to deleted nodes. */
+  /**
+   * Deletes the given nodes and edges, plus edges connected to deleted nodes. The `beforeDelete` input can
+   * cancel the deletion or narrow it down. Emits `edgesDelete`, `nodesDelete` and `delete`.
+   */
   async deleteElements({
     nodes: nodesToRemove = [],
     edges: edgesToRemove = [],
@@ -420,6 +480,7 @@ export class FlowStore {
       edgesToRemove,
       nodes: this.props.nodes(),
       edges: this.props.edges(),
+      onBeforeDelete: this.props.beforeDelete?.(),
     });
 
     if (deletedEdges.length) {
@@ -427,6 +488,11 @@ export class FlowStore {
     }
     if (deletedNodes.length) {
       this.triggerNodeChanges(deletedNodes.map((n) => ({ id: n.id, type: 'remove' as const })));
+    }
+    if (deletedNodes.length || deletedEdges.length) {
+      if (deletedEdges.length) this.props.edgesDelete.emit(deletedEdges);
+      if (deletedNodes.length) this.props.nodesDelete.emit(deletedNodes);
+      this.props.delete.emit({ nodes: deletedNodes, edges: deletedEdges });
     }
     return { nodes: deletedNodes, edges: deletedEdges };
   }
@@ -446,8 +512,116 @@ export class FlowStore {
     this.props.connect.emit(connection);
     if (this.props.autoConnect()) {
       const edge = { ...this.props.defaultEdgeOptions(), ...connection } as Edge;
-      this.props.edges.set(addEdge(edge, this.props.edges()));
+      this.props.edges.set(addEdge(edge, this.props.edges(), { onError: (id, msg) => this.onError(id, msg) }));
     }
+  }
+
+  /** An edge end was dropped on another handle. With `autoConnect` the edge is updated, like `reconnectEdge`. */
+  onReconnect(oldEdge: Edge, newConnection: Connection): void {
+    this.props.reconnect.emit({ oldEdge, newConnection });
+    if (this.props.autoConnect()) {
+      this.props.edges.set(
+        reconnectEdge(oldEdge, newConnection, this.props.edges(), { onError: (id, msg) => this.onError(id, msg) }),
+      );
+    }
+  }
+
+  /** Reports a problem, like React Flow's `onError`. */
+  onError(id: string, message: string): void {
+    this.props.error.emit({ id, message });
+  }
+
+  /** Combines the flow's `isValidConnection` with an optional one of the handle. */
+  combineValidation(handleValidation?: IsValidConnection<Edge>): IsValidConnection<Edge> | undefined {
+    const flowValidation = this.props.isValidConnection();
+    if (!handleValidation && !flowValidation) return undefined;
+    return (connection) => (flowValidation?.(connection) ?? true) && (handleValidation?.(connection) ?? true);
+  }
+
+  /** The parts of `XYHandle.onPointerDown` that are the same for handles and edge anchors. */
+  handlePointerDownParams() {
+    const props = this.props;
+    return {
+      connectionMode: props.connectionMode(),
+      connectionRadius: props.connectionRadius(),
+      domNode: this.domNode,
+      nodeLookup: this.getNodeLookup() as never,
+      lib: LIB,
+      flowId: this.flowId,
+      autoPanOnConnect: props.autoPanOnConnect(),
+      panBy: (delta: XYPosition) => this.panBy(delta),
+      cancelConnection: () => this.cancelConnection(),
+      updateConnection: (connection: ConnectionState) => this.connection.set(connection as never),
+      getTransform: () => this.transform(),
+      getFromHandle: () => {
+        const connection = this.connection();
+        return connection.inProgress ? connection.fromHandle : null;
+      },
+    };
+  }
+
+  /**
+   * Click to connect: the first click on a handle starts, the second one ends the connection.
+   * Returns false when the click should be ignored.
+   */
+  clickConnect(
+    event: MouseEvent,
+    handle: { nodeId: string; id: string | null; type: HandleType },
+    { isConnectableStart, handleValidation }: { isConnectableStart: boolean; handleValidation?: IsValidConnection<Edge> },
+  ): void {
+    const start = this.connectionClickStartHandle();
+    if (!start && !isConnectableStart) return;
+
+    if (!start) {
+      this.props.clickConnectStart.emit({
+        event,
+        params: { nodeId: handle.nodeId, handleId: handle.id, handleType: handle.type },
+      });
+      this.connectionClickStartHandle.set(handle);
+      return;
+    }
+
+    const { connection, isValid } = XYHandle.isValid(event, {
+      handle,
+      connectionMode: this.props.connectionMode(),
+      fromNodeId: start.nodeId,
+      fromHandleId: start.id || null,
+      fromType: start.type,
+      isValidConnection: this.combineValidation(handleValidation) as never,
+      flowId: this.flowId,
+      doc: getHostForElement(event.target),
+      lib: LIB,
+      nodeLookup: this.getNodeLookup() as never,
+    });
+    if (isValid && connection) this.onConnect(connection);
+    this.endClickConnect(event);
+  }
+
+  /** Ends a pending click connection, e.g. when the pane is clicked. */
+  endClickConnect(event: MouseEvent): void {
+    if (!this.connectionClickStartHandle()) return;
+    const connectionState = { ...this.connection(), toPosition: null } as never;
+    this.props.clickConnectEnd.emit({ event, connectionState });
+    this.connectionClickStartHandle.set(null);
+  }
+
+  /** The connections of a node, optionally of one handle type and id. */
+  getNodeConnections({
+    nodeId,
+    type,
+    handleId,
+  }: {
+    nodeId: string;
+    type?: HandleType;
+    handleId?: string | null;
+  }): NodeConnection[] {
+    this.edgesSynced();
+    return getConnectionsFromLookup(this.connectionLookup, { nodeId, type, handleId });
+  }
+
+  /** The key used in `connectionLookup` for a node, handle type and handle id. */
+  connectionKey(nodeId: string, type?: HandleType, handleId?: string | null): string {
+    return getConnectionLookupKey(nodeId, type, handleId);
   }
 
   cancelConnection(): void {
