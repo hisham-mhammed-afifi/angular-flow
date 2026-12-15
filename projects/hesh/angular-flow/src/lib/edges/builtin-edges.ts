@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, Directive, computed, input } from '@angular/core';
 import { Position, getBezierPath, getSmoothStepPath, getStraightPath } from '@xyflow/system';
 
+import type { EdgePathOptions } from '../types';
 import { BaseEdgeComponent } from './base-edge.component';
 
 /**
@@ -21,6 +22,12 @@ export abstract class EdgeInputs {
   readonly selected = input(false);
   readonly animated = input(false);
   readonly label = input<string>();
+  readonly labelStyle = input<Record<string, string | number>>();
+  readonly labelShowBg = input<boolean>();
+  readonly labelBgStyle = input<Record<string, string | number>>();
+  readonly labelBgPadding = input<[number, number]>();
+  readonly labelBgBorderRadius = input<number>();
+  readonly pathOptions = input<EdgePathOptions>();
   readonly markerStart = input<string>();
   readonly markerEnd = input<string>();
   readonly style = input<Record<string, string | number>>();
@@ -28,13 +35,18 @@ export abstract class EdgeInputs {
   readonly data = input<Record<string, unknown>>();
 }
 
-const EDGE_TEMPLATE = `
+export const EDGE_TEMPLATE = `
   <ng-flow-base-edge
     [id]="id()"
     [path]="pathData()[0]"
     [labelX]="pathData()[1]"
     [labelY]="pathData()[2]"
     [label]="label()"
+    [labelStyle]="labelStyle()"
+    [labelShowBg]="labelShowBg()"
+    [labelBgStyle]="labelBgStyle()"
+    [labelBgPadding]="labelBgPadding()"
+    [labelBgBorderRadius]="labelBgBorderRadius()"
     [markerStart]="markerStart()"
     [markerEnd]="markerEnd()"
     [style]="style()"
@@ -59,6 +71,7 @@ export class BezierEdgeComponent extends EdgeInputs {
       targetY: this.targetY(),
       sourcePosition: this.sourcePosition(),
       targetPosition: this.targetPosition(),
+      curvature: this.pathOptions()?.curvature,
     }),
   );
 }
@@ -99,6 +112,9 @@ export class SmoothStepEdgeComponent extends EdgeInputs {
       targetY: this.targetY(),
       sourcePosition: this.sourcePosition(),
       targetPosition: this.targetPosition(),
+      borderRadius: this.pathOptions()?.borderRadius,
+      offset: this.pathOptions()?.offset,
+      stepPosition: this.pathOptions()?.stepPosition,
     }),
   );
 }
@@ -121,6 +137,8 @@ export class StepEdgeComponent extends EdgeInputs {
       sourcePosition: this.sourcePosition(),
       targetPosition: this.targetPosition(),
       borderRadius: 0,
+      offset: this.pathOptions()?.offset,
+      stepPosition: this.pathOptions()?.stepPosition,
     }),
   );
 }

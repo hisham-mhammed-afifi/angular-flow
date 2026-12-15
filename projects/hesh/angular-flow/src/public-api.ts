@@ -17,7 +17,16 @@ export {
   OutputNodeComponent,
   GroupNodeComponent,
 } from './lib/nodes/default-nodes';
-export { BaseEdgeComponent, EdgeLabelComponent } from './lib/edges/base-edge.component';
+export {
+  BaseEdgeComponent,
+  EdgeLabelComponent,
+  edgeLabelBgCss,
+  edgeLabelTextCss,
+  edgeLabelBoxStyle,
+} from './lib/edges/base-edge.component';
+export { EdgeTextComponent } from './lib/edges/edge-text.component';
+export { SimpleBezierEdgeComponent, getSimpleBezierPath, type GetSimpleBezierPathParams } from './lib/edges/simple-bezier';
+export { EdgeContext } from './lib/edge-context';
 export {
   EdgeInputs,
   BezierEdgeComponent,
@@ -26,14 +35,32 @@ export {
   SmoothStepEdgeComponent,
 } from './lib/edges/builtin-edges';
 
-// plugins
+// plugins and additional components
 export {
   BackgroundComponent,
   ControlsComponent,
+  ControlButtonComponent,
   MiniMapComponent,
+  MiniMapNodeTemplateDirective,
   PanelComponent,
+  getBackgroundPattern,
   type BackgroundVariant,
+  type BackgroundPattern,
+  type MiniMapNodeTemplateContext,
+  type MiniMapClickEvent,
+  type MiniMapNodeClickEvent,
 } from './lib/components/plugins';
+export {
+  NodeResizerComponent,
+  NodeResizeControlComponent,
+  getResizeChanges,
+  type ResizeVariant,
+  type ResizeEvent,
+  type ResizeEventWithDirection,
+} from './lib/components/node-resizer';
+export { NodeToolbarComponent, getNodeToolbarState, type NodeToolbarState } from './lib/components/node-toolbar';
+export { EdgeToolbarComponent } from './lib/components/edge-toolbar';
+export { ViewportPortalComponent } from './lib/components/viewport-portal';
 
 // types
 export type {
@@ -44,6 +71,7 @@ export type {
   EdgeTypes,
   DefaultEdgeOptions,
   FitViewOptions,
+  EdgePathOptions,
   ColorMode,
   NodeMouseEvent,
   EdgeMouseEvent,
@@ -74,6 +102,7 @@ export {
   ConnectionMode,
   ConnectionLineType,
   PanOnScrollMode,
+  ResizeControlVariant,
   SelectionMode,
   addEdge,
   NodeChangeset,
@@ -82,6 +111,7 @@ export {
   getBezierPath,
   getSmoothStepPath,
   getStraightPath,
+  getBezierEdgeCenter,
   getEdgeCenter,
   getIncomers,
   getOutgoers,
@@ -106,5 +136,14 @@ export type {
   IsValidConnection,
   EdgeMarker,
   EdgeMarkerType,
+  Align,
+  ControlPosition,
+  ResizeParams,
+  ResizeParamsWithDirection,
+  ResizeControlDirection,
+  ShouldResize,
+  BezierPathOptions,
+  SmoothStepPathOptions,
+  StepPathOptions,
   PanelPosition,
 } from '@xyflow/system';

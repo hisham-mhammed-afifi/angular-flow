@@ -1,5 +1,5 @@
 import { isPlatformBrowser } from '@angular/common';
-import { Injectable, PLATFORM_ID, computed, inject, signal } from '@angular/core';
+import { Injectable, PLATFORM_ID, computed, inject, signal, type TemplateRef } from '@angular/core';
 import {
   ConnectionMode,
   adoptUserNodes,
@@ -64,6 +64,12 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
 export const LIB = 'xy';
 
 let flowIdCounter = 0;
+
+/** Something rendered in one of the flow's layers while it is declared somewhere else, e.g. inside a node. */
+export interface PortalEntry {
+  template: TemplateRef<unknown>;
+}
+export type PortalLayer = 'viewport' | 'edgeLabels' | 'nodeToolbars';
 
 /** An edge together with its computed coordinates, ready to render. */
 export type RenderedEdge = EdgePosition & {
@@ -195,6 +201,28 @@ export class FlowStore {
     }
     return result;
   });
+
+  /** Edges by id, with their computed positions. */
+  readonly renderedEdgeLookup = computed(() => new Map(this.renderedEdges().map((r) => [r.edge.id, r])));
+
+  /** The number of selected nodes. */
+  readonly selectedNodeCount = computed(() => this.internalNodes().filter((n) => n.selected).length);
+
+  /** The highest z-index of any node. Layers that must stay above all nodes use `maxNodeZ + 1`. */
+  readonly maxNodeZ = computed(() => this.internalNodes().reduce((max, n) => Math.max(max, n.internals.z), 0));
+
+  /** Content registered by `ng-flow-viewport-portal`, edge toolbars / labels and node toolbars. */
+  readonly portals: Record<PortalLayer, ReturnType<typeof signal<PortalEntry[]>>> = {
+    viewport: signal<PortalEntry[]>([]),
+    edgeLabels: signal<PortalEntry[]>([]),
+    nodeToolbars: signal<PortalEntry[]>([]),
+  };
+
+  /** Adds an entry to a layer. Returns a function that removes it. */
+  addPortal(layer: PortalLayer, entry: PortalEntry): () => void {
+    this.portals[layer].update((list) => [...list, entry]);
+    return () => this.portals[layer].update((list) => list.filter((e) => e !== entry));
+  }
 
   readonly viewport = computed<Viewport>(() => {
     const [x, y, zoom] = this.transform();

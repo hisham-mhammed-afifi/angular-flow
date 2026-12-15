@@ -34,6 +34,18 @@ export type Node<
   style?: Record<string, string | number>;
 };
 
+/** Options passed to the path function of the built-in edges. */
+export interface EdgePathOptions {
+  /** Bezier curvature. Default 0.25. */
+  curvature?: number;
+  /** Distance of the step edge from the node. Default 20. */
+  offset?: number;
+  /** Corner radius of the smoothstep edge. Default 5. */
+  borderRadius?: number;
+  /** Where the step edge turns, 0 to 1. Default 0.5. */
+  stepPosition?: number;
+}
+
 /** An edge in the flow. Same shape as a React Flow edge. */
 export type Edge<
   EdgeData extends Record<string, unknown> = Record<string, unknown>,
@@ -42,6 +54,17 @@ export type Edge<
   label?: string;
   class?: string;
   style?: Record<string, string | number>;
+  /** Styles of the label text. */
+  labelStyle?: Record<string, string | number>;
+  /** Show a background behind the label. Default `true`. */
+  labelShowBg?: boolean;
+  /** Styles of the label background. SVG keys (`fill`, `stroke`) are mapped to CSS. */
+  labelBgStyle?: Record<string, string | number>;
+  /** Horizontal and vertical padding of the label background, in pixels. Default `[4, 2]`. */
+  labelBgPadding?: [number, number];
+  labelBgBorderRadius?: number;
+  /** Options of the path function: `curvature` (bezier), `offset`, `borderRadius`, `stepPosition` (step edges). */
+  pathOptions?: EdgePathOptions;
   /** Whether the edge ends can be dragged to other handles. Overrides `edgesReconnectable`. */
   reconnectable?: boolean | 'source' | 'target';
 };
@@ -175,6 +198,7 @@ export interface FlowProps {
   nodeTypes: InputSignal<NodeTypes>;
   edgeTypes: InputSignal<EdgeTypes>;
   defaultEdgeOptions: InputSignal<DefaultEdgeOptions | undefined>;
+  edgeLabelsAboveNodes: Signal<boolean>;
   minZoom: Signal<number>;
   maxZoom: Signal<number>;
   snapToGrid: Signal<boolean>;

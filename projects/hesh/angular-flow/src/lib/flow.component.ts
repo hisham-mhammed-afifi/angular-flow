@@ -19,7 +19,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { DOCUMENT } from '@angular/common';
+import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import {
   ConnectionLineType,
   ConnectionMode,
@@ -104,6 +104,7 @@ import type {
     ConnectionLineComponent,
     MarkerDefinitionsComponent,
     NodesSelectionComponent,
+    NgTemplateOutlet,
   ],
   providers: [FlowStore, FlowService],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -132,13 +133,26 @@ import type {
               <ng-flow-edge-wrapper [rendered]="rendered" />
             }
           </div>
+          <div class="xy-flow__edgelabel-renderer" [style.z-index]="edgeLabelsAboveNodes() ? store.maxNodeZ() + 1 : null">
+            @for (entry of store.portals.edgeLabels(); track entry) {
+              <ng-container [ngTemplateOutlet]="entry.template" />
+            }
+          </div>
           <ng-flow-connection-line />
           <div class="xy-flow__nodes">
             @for (node of store.internalNodes(); track node.id) {
               <ng-flow-node-wrapper [node]="node" />
             }
           </div>
+          <div class="xy-flow__viewport-portal">
+            @for (entry of store.portals.viewport(); track entry) {
+              <ng-container [ngTemplateOutlet]="entry.template" />
+            }
+          </div>
         </div>
+        @for (entry of store.portals.nodeToolbars(); track entry) {
+          <ng-container [ngTemplateOutlet]="entry.template" />
+        }
         @if (store.nodesSelectionActive() && !store.userSelectionActive()) {
           <ng-flow-nodes-selection />
         }
@@ -174,6 +188,8 @@ export class FlowComponent implements FlowProps {
   readonly nodeTypes = input<NodeTypes>({});
   /** Custom edge components by type name. Built-in: default, straight, step, smoothstep. */
   readonly edgeTypes = input<EdgeTypes>({});
+  /** Render edge labels in a shared layer above all nodes, so a node never covers a label. */
+  readonly edgeLabelsAboveNodes = input(false, { transform: booleanAttribute });
   /** Applied to edges created by connecting handles. */
   readonly defaultEdgeOptions = input<DefaultEdgeOptions>();
 

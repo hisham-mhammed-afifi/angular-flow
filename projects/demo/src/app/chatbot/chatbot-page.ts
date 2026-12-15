@@ -5,6 +5,7 @@ import {
   FlowComponent,
   MarkerType,
   MiniMapComponent,
+  NodeToolbarComponent,
   PanelComponent,
   type Connection,
   type DefaultEdgeOptions,
@@ -53,7 +54,7 @@ const DND_TYPE = 'application/x-chatbot-node';
 
 @Component({
   selector: 'app-chatbot-page',
-  imports: [FlowComponent, BackgroundComponent, ControlsComponent, MiniMapComponent, PanelComponent],
+  imports: [FlowComponent, BackgroundComponent, ControlsComponent, MiniMapComponent, PanelComponent, NodeToolbarComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <aside class="palette">
@@ -99,6 +100,16 @@ const DND_TYPE = 'application/x-chatbot-node';
           </div>
         </ng-flow-panel>
         @if (selectedNode(); as node) {
+          <ng-flow-node-toolbar [nodeId]="node.id" position="top">
+            <div class="node-actions">
+              @if (node.type !== 'start') {
+                <button type="button" (click)="duplicateSelected()">Duplicate</button>
+              }
+              @if (node.deletable !== false) {
+                <button type="button" class="danger" (click)="deleteSelected()">Delete</button>
+              }
+            </div>
+          </ng-flow-node-toolbar>
           <ng-flow-panel position="bottom-center">
             <div class="inspector">
               <b>{{ node.type }}</b>
@@ -241,6 +252,28 @@ export class ChatbotPage {
     const node = this.selectedNode();
     if (!node) return;
     this.flow().api.updateNodeData(node.id, { [key]: value });
+  }
+
+  /** Node toolbar: copy the selected block, offset a little, and select the copy. */
+  duplicateSelected(): void {
+    const node = this.selectedNode();
+    if (!node) return;
+    const id = `${node.type}-${crypto.randomUUID().slice(0, 8)}`;
+    const copy: ChatNode = {
+      id,
+      type: node.type,
+      position: { x: node.position.x + 40, y: node.position.y + 60 },
+      data: structuredClone(node.data),
+      selected: true,
+    };
+    this.nodes.update((nodes) => [...nodes.map((n) => ({ ...n, selected: false })), copy]);
+    this.lastEvent.set('Duplicated a block');
+  }
+
+  /** Node toolbar: delete the selected block and its links. */
+  deleteSelected(): void {
+    const node = this.selectedNode();
+    if (node) void this.flow().api.deleteElements({ nodes: [{ id: node.id }] });
   }
 
   exportJson(): void {

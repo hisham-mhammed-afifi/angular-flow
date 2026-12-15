@@ -128,9 +128,19 @@ Notes on how it differs from the plan above:
 
 ---
 
-## Phase 2: Components parity (v0.3)
+## Phase 2: Components parity (v0.3) ✅ done
 
-### 2.1 NodeResizer and NodeResizeControl
+Notes on how it differs from the plan above:
+- Toolbars, the viewport portal and lifted edge labels render through portal layers in `<ng-flow>` (templates registered with `FlowStore.portals`), so they keep the injector of where they were declared.
+- `<ng-flow [edgeLabelsAboveNodes]>` moves all HTML edge labels (`BaseEdgeComponent`, `<ng-flow-edge-label>`) into a layer above the nodes. `<ng-flow-edge-toolbar>` uses the same layer.
+- The MiniMap click output is `(minimapClick)` (not `(click)`, which would also fire for native clicks). MiniMap `nodeColor` / `nodeStrokeColor` / `nodeClassName` functions receive the user node.
+- Controls outputs are now `(zoomIn)`, `(zoomOut)`, `(fitView)` and `(interactiveChange)`. The old `*Click` outputs were removed.
+- Edge labels are HTML. `labelBgStyle` / `labelStyle` accept React-style SVG keys (`fill`, `stroke`). `<svg:g ng-flow-edge-text>` is the SVG `EdgeText` for custom edges.
+- `EdgeContext` (like `NodeContext`) gives edge components their id and edge.
+- Demo: a `/components` page, and a duplicate / delete node toolbar in the chatbot builder.
+
+
+### ✅ 2.1 NodeResizer and NodeResizeControl
 - **React Flow**: `<NodeResizer>` (`minWidth`, `minHeight`, `maxWidth`, `maxHeight`, `keepAspectRatio`,
   `isVisible`, `color`, `handleStyle`, `lineStyle`, `autoScale`, `shouldResize`, `onResizeStart/Resize/End`)
   and `<NodeResizeControl>` (`position`, `variant: handle | line`, `resizeDirection`).
@@ -140,7 +150,7 @@ Notes on how it differs from the plan above:
 - **Done when**: the `node-resizer` example works, including child nodes inside a resized group.
 - **Size**: M
 
-### 2.2 NodeToolbar
+### ✅ 2.2 NodeToolbar
 - **React Flow**: `<NodeToolbar nodeId? isVisible? position offset align>`. It is shown when the node is
   selected, does not scale with zoom, and can attach to several nodes.
 - **How**: render the toolbar into a toolbar layer outside the viewport transform. Position it with
@@ -148,12 +158,12 @@ Notes on how it differs from the plan above:
 - **Done when**: the `node-toolbar` example works, including when zoomed and with a multi-node toolbar.
 - **Size**: M
 
-### 2.3 EdgeToolbar
+### ✅ 2.3 EdgeToolbar
 - **React Flow**: `<EdgeToolbar edgeId x y …>` (new in v12.10 / 13), built on `EdgeToolbarBaseProps`.
 - **How**: the same layer as the NodeToolbar. Use `getEdgeToolbarTransform` from `utils/edge-toolbar.ts`.
 - **Size**: S
 
-### 2.4 ViewportPortal and an edge label layer
+### ✅ 2.4 ViewportPortal and an edge label layer
 - **React Flow**: `<ViewportPortal>` renders content in flow coordinates. `<EdgeLabelRenderer>` renders edge labels
   as HTML above edges.
 - **Angular API**: `<ng-flow-viewport-portal>` uses content projection into a slot inside the viewport (an
@@ -161,18 +171,18 @@ Notes on how it differs from the plan above:
   render them in a shared layer above the nodes, so a label is never covered by a node.
 - **Size**: S
 
-### 2.5 Edge text and label styling
+### ✅ 2.5 Edge text and label styling
 - **React Flow**: `labelStyle`, `labelShowBg`, `labelBgStyle`, `labelBgPadding`, `labelBgBorderRadius`, `<EdgeText>`.
 - **How**: add these fields to the `Edge` type and pass them through to `BaseEdgeComponent`.
 - **Size**: S
 
-### 2.6 Remaining edge types and path options
+### ✅ 2.6 Remaining edge types and path options
 - **React Flow**: `simplebezier` (`getSimpleBezierPath`); `pathOptions` (`curvature`, `offset`, `borderRadius`, `stepPosition`).
 - **How**: port `getSimpleBezierPath`, which lives in `@xyflow/react` and not in the system package (about 40 lines).
   Pass `pathOptions` to the path functions.
 - **Size**: S
 
-### 2.7 Complete the plugins
+### ✅ 2.7 Complete the plugins
 - **Controls**: `<ng-flow-control-button>`, `fitViewOptions`, `(fitView)`, `(zoomIn)`, `(zoomOut)`, `(interactiveChange)`. Size S.
 - **MiniMap**: `nodeClassName`, `nodeStrokeWidth`, `maskStrokeColor` / `maskStrokeWidth`, `(click)` with the flow position,
   `(nodeClick)`, `inversePan`, `zoomStep`, `offsetScale`, `ariaLabel`, and a custom node template

@@ -15,6 +15,7 @@ const read = (file) => readFileSync(file, 'utf8');
 const source = [
   read(join(systemDir, 'src/styles/init.css')),
   read(join(systemDir, 'src/styles/style.css')),
+  read(join(systemDir, 'src/styles/node-resizer.css')),
   read(join(stylesDir, 'angular-additions.css')),
 ].join('\n');
 

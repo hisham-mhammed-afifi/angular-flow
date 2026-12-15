@@ -10,6 +10,7 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
       <nav>
         <a routerLink="/chatbot" routerLinkActive="active">Chatbot builder</a>
         <a routerLink="/basic" routerLinkActive="active">Basic</a>
+        <a routerLink="/components" routerLinkActive="active">Components</a>
         <a routerLink="/events" routerLinkActive="active">Events</a>
         <a routerLink="/two-flows" routerLinkActive="active">Two flows</a>
       </nav>

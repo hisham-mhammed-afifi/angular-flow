@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  Injector,
   computed,
   inject,
   input,
@@ -20,6 +21,7 @@ import {
   type OnConnectStart,
 } from '@xyflow/system';
 
+import { EdgeContext } from './edge-context';
 import { FlowStore, type RenderedEdge } from './flow-store';
 import type { Edge } from './types';
 import {
@@ -28,11 +30,12 @@ import {
   StepEdgeComponent,
   StraightEdgeComponent,
 } from './edges/builtin-edges';
+import { SimpleBezierEdgeComponent } from './edges/simple-bezier';
 
 export const builtinEdgeTypes: Record<string, Type<unknown>> = {
   default: BezierEdgeComponent,
   bezier: BezierEdgeComponent,
-  simplebezier: BezierEdgeComponent,
+  simplebezier: SimpleBezierEdgeComponent,
   straight: StraightEdgeComponent,
   step: StepEdgeComponent,
   smoothstep: SmoothStepEdgeComponent,
@@ -54,6 +57,12 @@ const EDGE_INPUTS = [
   'selected',
   'animated',
   'label',
+  'labelStyle',
+  'labelShowBg',
+  'labelBgStyle',
+  'labelBgPadding',
+  'labelBgBorderRadius',
+  'pathOptions',
   'markerStart',
   'markerEnd',
   'style',
@@ -69,7 +78,7 @@ const EDGE_INPUTS = [
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (!reconnecting()) {
-      <ng-container *ngComponentOutlet="component(); inputs: componentInputs()" />
+      <ng-container *ngComponentOutlet="component(); inputs: componentInputs(); injector: edgeInjector" />
     }
     @if (reconnectable(); as which) {
       <svg>
@@ -214,6 +223,12 @@ export class EdgeWrapperComponent {
       selected: !!edge.selected,
       animated: !!edge.animated,
       label: edge.label,
+      labelStyle: edge.labelStyle,
+      labelShowBg: edge.labelShowBg,
+      labelBgStyle: edge.labelBgStyle,
+      labelBgPadding: edge.labelBgPadding,
+      labelBgBorderRadius: edge.labelBgBorderRadius,
+      pathOptions: edge.pathOptions,
       markerStart: markerStart ? `url('#${getMarkerId(markerStart, this.store.flowId)}')` : undefined,
       markerEnd: markerEnd ? `url('#${getMarkerId(markerEnd, this.store.flowId)}')` : undefined,
       style: edge.style,
@@ -228,6 +243,11 @@ export class EdgeWrapperComponent {
       if (names.has(key)) inputs[key] = all[key];
     }
     return inputs;
+  });
+
+  readonly edgeInjector = Injector.create({
+    providers: [{ provide: EdgeContext, useFactory: () => new EdgeContext(computed(() => this.edge().id), this.edge) }],
+    parent: inject(Injector),
   });
 
   onClick(event: MouseEvent): void {
