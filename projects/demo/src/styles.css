@@ -1,0 +1,54 @@
+* { box-sizing: border-box; }
+html { background: #fff; color-scheme: light; }
+html, body { margin: 0; height: 100%; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; color: #1e293b; }
+app-root { display: flex; flex-direction: column; height: 100vh; }
+
+.topbar { display: flex; align-items: center; gap: 24px; padding: 0 16px; height: 48px; border-bottom: 1px solid #e2e8f0; background: #fff; }
+.topbar__logo { font-weight: 700; }
+.topbar nav { display: flex; gap: 4px; }
+.topbar a { padding: 6px 12px; border-radius: 6px; color: #475569; text-decoration: none; font-size: 14px; }
+.topbar a.active { background: #eef2ff; color: #4338ca; }
+.content { flex: 1; min-height: 0; }
+
+/* ---- chatbot page ---- */
+.chatbot-page { display: flex; height: 100%; }
+.palette { width: 230px; padding: 16px; border-right: 1px solid #e2e8f0; background: #f8fafc; overflow: auto; }
+.palette h2 { font-size: 16px; margin: 0 0 4px; }
+.hint { font-size: 12px; color: #64748b; }
+.hint p { margin: 6px 0; }
+.palette__item { margin: 8px 0; padding: 10px 12px; background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; cursor: grab; font-size: 14px; user-select: none; }
+.palette__item:hover { border-color: #6366f1; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+.canvas { position: relative; flex: 1; }
+.event-log { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); background: #1e293b; color: #fff; font-size: 12px; padding: 6px 12px; border-radius: 999px; z-index: 10; pointer-events: none; }
+
+.toolbar { display: flex; align-items: center; gap: 10px; background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 6px 8px; box-shadow: 0 1px 4px rgba(0,0,0,.06); }
+.toolbar__stats { font-size: 12px; color: #64748b; }
+.toolbar button, .inspector input { font: inherit; font-size: 13px; }
+.toolbar button { border: 1px solid #c7d2fe; background: #eef2ff; color: #4338ca; border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+.inspector { display: flex; align-items: center; gap: 8px; background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px 10px; box-shadow: 0 2px 8px rgba(0,0,0,.08); font-size: 13px; }
+.inspector input { width: 320px; padding: 4px 8px; border: 1px solid #cbd5e1; border-radius: 6px; }
+
+.modal { position: fixed; inset: 0; background: rgba(15,23,42,.5); display: grid; place-items: center; z-index: 100; }
+.modal pre { background: #0f172a; color: #e2e8f0; padding: 16px; border-radius: 8px; max-width: 80vw; max-height: 80vh; overflow: auto; font-size: 12px; }
+
+/* ---- chatbot nodes ---- */
+.chat-node { display: block; width: 220px; background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; font-size: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+.chat-node.selected { border-color: #6366f1; box-shadow: 0 0 0 2px rgba(99,102,241,.35); }
+.chat-node__header { padding: 6px 10px; font-weight: 600; border-radius: 9px 9px 0 0; color: #fff; }
+.chat-node__header--start { background: #22c55e; }
+.chat-node__header--message { background: #3b82f6; }
+.chat-node__header--question { background: #a855f7; }
+.chat-node__header--condition { background: #f59e0b; }
+.chat-node__header--api { background: #06b6d4; }
+.chat-node__header--handoff { background: #ef4444; }
+.chat-node__body { padding: 8px 10px; line-height: 1.4; }
+.chat-node__body code { background: #f1f5f9; padding: 1px 4px; border-radius: 4px; }
+.chat-node__buttons { padding: 0 0 8px; }
+.chat-node__button { position: relative; margin: 4px 10px; padding: 5px 8px; border: 1px solid #e2e8f0; border-radius: 6px; background: #f8fafc; }
+.chat-node__button ng-flow-handle { right: -10px; }
+.chat-node__button--yes { border-color: #bbf7d0; background: #f0fdf4; }
+.chat-node__button--no { border-color: #fecaca; background: #fef2f2; }
+.chat-node__add { margin: 4px 10px 0; width: calc(100% - 20px); border: 1px dashed #cbd5e1; background: none; border-radius: 6px; padding: 4px; color: #64748b; cursor: pointer; font-size: 11px; }
+.chat-node__add:hover { border-color: #a855f7; color: #a855f7; }
+.chat-node .xy-flow__handle { width: 10px; height: 10px; background: #fff; border: 2px solid #64748b; }
+.chat-node .xy-flow__handle.connectingto, .chat-node .xy-flow__handle:hover { border-color: #6366f1; }

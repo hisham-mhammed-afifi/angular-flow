@@ -1,0 +1,22 @@
+{
+  "name": "@hesh/angular-flow",
+  "version": "0.1.0",
+  "description": "Node-based editors and interactive diagrams for Angular. A React Flow-style API built on @xyflow/system.",
+  "keywords": ["angular", "flow", "node-based-ui", "graph", "diagram", "workflow", "flowchart", "xyflow", "react-flow"],
+  "license": "MIT",
+  "peerDependencies": {
+    "@angular/common": "^22.0.0",
+    "@angular/core": "^22.0.0"
+  },
+  "dependencies": {
+    "@xyflow/system": "^1.0.2",
+    "tslib": "^2.3.0"
+  },
+  "sideEffects": [
+    "*.css"
+  ],
+  "exports": {
+    ".": "./src/public-api.ts",
+    "./styles/style.css": "./styles/style.css"
+  }
+}
