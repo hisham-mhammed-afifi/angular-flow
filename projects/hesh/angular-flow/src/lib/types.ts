@@ -23,6 +23,83 @@ import type {
   Viewport,
 } from '@xyflow/system';
 
+/** The props every template node type receives, the same ones component node types may declare as inputs. */
+export interface NodeTemplateProps {
+  id: string;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  data: any;
+  type: string;
+  selected: boolean;
+  dragging: boolean;
+  draggable: boolean;
+  selectable: boolean;
+  deletable: boolean;
+  isConnectable: boolean;
+  positionAbsoluteX: number;
+  positionAbsoluteY: number;
+  width: number | undefined;
+  height: number | undefined;
+  sourcePosition: Position;
+  targetPosition: Position;
+  zIndex: number;
+  parentId: string | undefined;
+  dragHandle: string | undefined;
+}
+
+/** The context of an `<ng-template ngFlowNodeType="..." let-node>`. */
+export interface NodeTemplateContext {
+  $implicit: NodeTemplateProps;
+}
+
+/** The props every template edge type receives, the same ones component edge types may declare as inputs. */
+export interface EdgeTemplateProps {
+  id: string;
+  type: string;
+  source: string;
+  target: string;
+  sourceHandleId: string | null;
+  targetHandleId: string | null;
+  sourceX: number;
+  sourceY: number;
+  targetX: number;
+  targetY: number;
+  sourcePosition: Position;
+  targetPosition: Position;
+  selected: boolean;
+  animated: boolean;
+  label: string | undefined;
+  labelStyle: Record<string, string | number> | undefined;
+  labelShowBg: boolean | undefined;
+  labelBgStyle: Record<string, string | number> | undefined;
+  labelBgPadding: [number, number] | undefined;
+  labelBgBorderRadius: number | undefined;
+  pathOptions: EdgePathOptions | undefined;
+  markerStart: string | undefined;
+  markerEnd: string | undefined;
+  style: Record<string, string | number> | undefined;
+  interactionWidth: number;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  data: any;
+  selectable: boolean;
+  deletable: boolean;
+}
+
+/** The context of an `<ng-template ngFlowEdgeType="..." let-edge>`. */
+export interface EdgeTemplateContext {
+  $implicit: EdgeTemplateProps;
+}
+
+/** What `FlowService.toObject()` returns: everything needed to save and restore a flow. */
+export interface FlowJsonObject {
+  nodes: Node[];
+  edges: Edge[];
+  viewport: Viewport;
+}
+
+/** Receives the changes before they are emitted and applied. Return the changes that should go ahead. */
+export type NodeChangesMiddleware = (changes: NodeChange<Node>[]) => NodeChange<Node>[];
+export type EdgeChangesMiddleware = (changes: EdgeChange<Edge>[]) => EdgeChange<Edge>[];
+
 /** A node in the flow. Same shape as a React Flow node. */
 export type Node<
   NodeData extends Record<string, unknown> = Record<string, unknown>,
@@ -230,6 +307,12 @@ export interface FlowProps {
   connectionLineContainerStyle: Signal<Record<string, string | number> | undefined>;
   connectionLineTemplate: Signal<TemplateRef<{ $implicit: ConnectionLineTemplateContext }> | undefined>;
   beforeDelete: Signal<BeforeDelete | undefined>;
+  nodeChangesMiddleware: Signal<NodeChangesMiddleware | undefined>;
+  edgeChangesMiddleware: Signal<EdgeChangesMiddleware | undefined>;
+  /** Template node types found in the content of `<ng-flow>`, by type name. */
+  nodeTemplates: Signal<Map<string, TemplateRef<NodeTemplateContext>>>;
+  /** Template edge types found in the content of `<ng-flow>`, by type name. */
+  edgeTemplates: Signal<Map<string, TemplateRef<EdgeTemplateContext>>>;
 
   nodeChanges: OutputEmitterRef<NodeChange<Node>[]>;
   edgeChanges: OutputEmitterRef<EdgeChange<Edge>[]>;

@@ -6,5 +6,6 @@ export const routes: Routes = [
   { path: 'basic', loadComponent: () => import('./basic/basic-page').then((m) => m.BasicPage) },
   { path: 'components', loadComponent: () => import('./components/components-page').then((m) => m.ComponentsPage) },
   { path: 'events', loadComponent: () => import('./events/events-page').then((m) => m.EventsPage) },
+  { path: 'hooks', loadComponent: () => import('./hooks/hooks-page').then((m) => m.HooksPage) },
   { path: 'two-flows', loadComponent: () => import('./two-flows/two-flows-page').then((m) => m.TwoFlowsPage) },
 ];

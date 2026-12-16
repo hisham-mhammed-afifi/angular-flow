@@ -2,6 +2,7 @@ import { signal, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ConnectionMode, Position } from '@xyflow/system';
 
+import { createDetachedProps } from '../detached-props';
 import { FlowStore } from '../flow-store';
 import { FlowService } from '../flow.service';
 import type { BeforeDelete, DefaultEdgeOptions, Edge, FlowProps, Node } from '../types';
@@ -101,7 +102,7 @@ export function createTestFlow(initialNodes: Node[] = [], initialEdges: Edge[] =
     beforeDelete: inputs.beforeDelete,
     isValidConnection: signal(undefined),
   };
-  store.props = props as unknown as FlowProps;
+  store.props = { ...createDetachedProps(), ...props } as unknown as FlowProps;
   giveHandles(store);
 
   return { store, service, nodes, edges, inputs, emitted };

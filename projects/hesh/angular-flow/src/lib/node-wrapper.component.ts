@@ -12,12 +12,12 @@ import {
   untracked,
   type Type,
 } from '@angular/core';
-import { NgComponentOutlet } from '@angular/common';
+import { NgComponentOutlet, NgTemplateOutlet } from '@angular/common';
 import { Position, XYDrag, errorMessages, type XYDragInstance } from '@xyflow/system';
 
 import { FlowStore } from './flow-store';
 import { NodeContext } from './node-context';
-import type { InternalNode, Node } from './types';
+import type { InternalNode, Node, NodeTemplateContext, NodeTemplateProps } from './types';
 import { DefaultNodeComponent, GroupNodeComponent, InputNodeComponent, OutputNodeComponent } from './nodes/default-nodes';
 
 export const builtinNodeTypes: Record<string, Type<unknown>> = {
@@ -51,9 +51,15 @@ const NODE_INPUTS = [
 
 @Component({
   selector: 'ng-flow-node-wrapper',
-  imports: [NgComponentOutlet],
+  imports: [NgComponentOutlet, NgTemplateOutlet],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `<ng-container *ngComponentOutlet="component(); inputs: componentInputs(); injector: nodeInjector" />`,
+  template: `
+    @if (template(); as tpl) {
+      <ng-container *ngTemplateOutlet="tpl; context: templateContext(); injector: nodeInjector" />
+    } @else {
+      <ng-container *ngComponentOutlet="component(); inputs: componentInputs(); injector: nodeInjector" />
+    }
+  `,
   host: {
     '[class]': 'classes()',
     '[attr.data-id]': 'node().id',
@@ -84,10 +90,18 @@ export class NodeWrapperComponent {
 
   readonly type = computed(() => this.node().type ?? 'default');
 
+  /** A `<ng-template ngFlowNodeType>` for this type, unless the `nodeTypes` input has a component for it. */
+  readonly template = computed(() => {
+    const type = this.type();
+    if (this.store.props.nodeTypes()[type]) return undefined;
+    return this.store.props.nodeTemplates().get(type);
+  });
+
   readonly component = computed<Type<unknown>>(() => {
     const type = this.type();
     const component = this.store.props.nodeTypes()[type] ?? builtinNodeTypes[type];
     if (!component) {
+      if (this.template()) return DefaultNodeComponent;
       const message = errorMessages['error003'](type);
       console.warn(`[@hesh/angular-flow] ${message} Using fallback type "default".`);
       queueMicrotask(() => this.store.onError('003', message));
@@ -150,10 +164,10 @@ export class NodeWrapperComponent {
       .join(' ');
   });
 
-  readonly componentInputs = computed(() => {
+  /** All props of the node, passed as inputs to components and as the context of templates. */
+  readonly nodeProps = computed<NodeTemplateProps>(() => {
     const node = this.node();
-    const names = this.componentInputNames();
-    const all: Record<(typeof NODE_INPUTS)[number], unknown> = {
+    return {
       id: node.id,
       data: node.data,
       type: this.type(),
@@ -173,6 +187,13 @@ export class NodeWrapperComponent {
       parentId: node.parentId,
       dragHandle: node.dragHandle,
     };
+  });
+
+  readonly templateContext = computed<NodeTemplateContext>(() => ({ $implicit: this.nodeProps() }));
+
+  readonly componentInputs = computed(() => {
+    const all = this.nodeProps() as unknown as Record<(typeof NODE_INPUTS)[number], unknown>;
+    const names = this.componentInputNames();
     const inputs: Record<string, unknown> = {};
     for (const key of NODE_INPUTS) {
       if (names.has(key)) inputs[key] = all[key];
@@ -209,6 +230,7 @@ export class NodeWrapperComponent {
     // Re-measure when the node's type changes (a different component may render other handles).
     effect(() => {
       this.component();
+      this.template();
       const id = untracked(() => this.node().id);
       this.store.requestNodeUpdate(id);
     });

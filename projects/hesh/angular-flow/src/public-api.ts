@@ -8,6 +8,26 @@ export { FlowService } from './lib/flow.service';
 export { NodeContext } from './lib/node-context';
 export { injectNodeConnections, type InjectNodeConnectionsOptions } from './lib/node-connections';
 export { ConnectionLineTemplateDirective } from './lib/connection-line.component';
+export { FlowProviderDirective } from './lib/flow-provider.directive';
+export { NodeTypeTemplateDirective, EdgeTypeTemplateDirective } from './lib/type-templates';
+export {
+  injectNodes,
+  injectEdges,
+  injectNode,
+  injectEdge,
+  injectInternalNode,
+  injectNodesData,
+  injectConnection,
+  injectViewport,
+  injectNodesInitialized,
+  injectKeyPress,
+  onSelectionChange,
+  onViewportChange,
+  type MaybeSignal,
+  type NodeData,
+  type InjectKeyPressOptions,
+  type ViewportChangeHandlers,
+} from './lib/hooks';
 
 // nodes, handles, edges
 export { HandleComponent } from './lib/handle.component';
@@ -91,6 +111,13 @@ export type {
   FlowErrorEvent,
   BeforeDelete,
   ConnectionLineTemplateContext,
+  NodeTemplateContext,
+  NodeTemplateProps,
+  EdgeTemplateContext,
+  EdgeTemplateProps,
+  FlowJsonObject,
+  NodeChangesMiddleware,
+  EdgeChangesMiddleware,
 } from './lib/types';
 
 export { applyNodeChanges, applyEdgeChanges, matchesKey } from './lib/utils';
@@ -146,4 +173,8 @@ export type {
   SmoothStepPathOptions,
   StepPathOptions,
   PanelPosition,
+  ViewportHelperFunctionOptions,
+  SetCenterOptions,
+  FitBoundsOptions,
+  ConnectionState,
 } from '@xyflow/system';

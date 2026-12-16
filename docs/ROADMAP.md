@@ -191,18 +191,18 @@ Notes on how it differs from the plan above:
 
 ---
 
-## Phase 3: State and API parity, the "hooks" (v0.4)
+## Phase 3: State and API parity, the "hooks" (v0.4) ✅ done
 
 React Flow 13 split its store so components subscribe only to what they use. With signals we get that
 naturally, but we need the same entry points.
 
-### 3.1 FlowService parity with `useReactFlow()`
+### ✅ 3.1 FlowService parity with `useReactFlow()`
 Add: `toObject()` (nodes, edges, viewport, for saving and restoring), `updateEdgeData()`, `getIntersectingNodes()`,
 `isNodeIntersecting()`, `getNodesBounds()`, `getNodeConnections()`, `changeParentNode()` (new in 13),
 and an `options` argument (`duration`, `ease`, `interpolate`) on all viewport methods.
 - **Size**: M
 
-### 3.2 Signal helpers, one per React Flow hook
+### ✅ 3.2 Signal helpers, one per React Flow hook
 | React Flow hook | Angular helper (call it in an injection context) |
 |---|---|
 | `useNodes()`, `useEdges()` | `injectNodes()`, `injectEdges()`: `Signal<Node[]>` |
@@ -220,7 +220,7 @@ and an `options` argument (`duration`, `ease`, `interpolate`) on all viewport me
 | `experimental_useOnNodesChangeMiddleware` | `[nodeChangesMiddleware]` input: `(changes) => changes` |
 - **Size**: M
 
-### 3.3 FlowProvider: use the API outside `<ng-flow>`
+### ✅ 3.3 FlowProvider: use the API outside `<ng-flow>`
 - **React Flow**: `<ReactFlowProvider>`. It lets a sidebar or a toolbar next to the canvas use `useReactFlow()`.
 - **Angular API**: a `ngFlowProvider` directive on any wrapper element. It provides `FlowStore` and `FlowService`.
   `<ng-flow>` reuses the parent's store if there is one (`inject(FlowStore, { optional: true, skipSelf: true })`).
@@ -228,7 +228,7 @@ and an `options` argument (`duration`, `ease`, `interpolate`) on all viewport me
   `viewChild(FlowComponent)`.
 - **Size**: S
 
-### 3.4 Template-based node and edge types
+### ✅ 3.4 Template-based node and edge types
 - An Angular-only convenience, in addition to component types:
   ```html
   <ng-flow>
@@ -239,7 +239,7 @@ and an `options` argument (`duration`, `ease`, `interpolate`) on all viewport me
   context of the node props.
 - **Size**: S
 
-### 3.5 `defaultNodes` / `defaultEdges` (uncontrolled mode)
+### ✅ 3.5 `defaultNodes` / `defaultEdges` (uncontrolled mode)
 - **Size**: S
 
 ---

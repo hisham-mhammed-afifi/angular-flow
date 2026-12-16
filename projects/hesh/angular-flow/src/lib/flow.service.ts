@@ -1,8 +1,23 @@
 import { Injectable, computed, inject } from '@angular/core';
-import type { HandleType, NodeConnection, Viewport, XYPosition } from '@xyflow/system';
+import {
+  changeParentNode,
+  getNodesBounds,
+  getOverlappingArea,
+  isRectFullyOverlapped,
+  isRectObject,
+  nodeToRect,
+  type FitBoundsOptions,
+  type HandleType,
+  type NodeConnection,
+  type Rect,
+  type SetCenterOptions,
+  type Viewport,
+  type ViewportHelperFunctionOptions,
+  type XYPosition,
+} from '@xyflow/system';
 
 import { FlowStore } from './flow-store';
-import type { Edge, FitViewOptions, InternalNode, Node } from './types';
+import type { Edge, FitViewOptions, FlowJsonObject, InternalNode, Node } from './types';
 
 type Updater<T> = T | ((current: T) => T);
 
@@ -89,10 +104,97 @@ export class FlowService {
     });
   }
 
-  updateEdge(id: string, update: Partial<Edge> | ((edge: Edge) => Partial<Edge>)): void {
+  updateEdge(
+    id: string,
+    update: Partial<Edge> | ((edge: Edge) => Partial<Edge>),
+    { replace = false } = {},
+  ): void {
     this.setEdges((edges) =>
-      edges.map((edge) => (edge.id === id ? { ...edge, ...(typeof update === 'function' ? update(edge) : update) } : edge)),
+      edges.map((edge) => {
+        if (edge.id !== id) return edge;
+        const next = typeof update === 'function' ? update(edge) : update;
+        return replace ? ({ ...next, id } as Edge) : { ...edge, ...next };
+      }),
     );
+  }
+
+  updateEdgeData(
+    id: string,
+    data: Record<string, unknown> | ((edge: Edge) => Record<string, unknown>),
+    { replace = false } = {},
+  ): void {
+    this.updateEdge(id, (edge) => {
+      const next = typeof data === 'function' ? data(edge) : data;
+      return { data: replace ? next : { ...edge.data, ...next } };
+    });
+  }
+
+  /** Moves a node into another parent (or out of its parent with `null`) and keeps it where it is on screen. */
+  changeParent(nodeId: string, parentId: string | null): void {
+    this.store.getNodeLookup();
+    changeParentNode(nodeId, this.store.nodeLookup, parentId, this.store.props.nodeOrigin(), (change) => {
+      this.updateNode(change.nodeId, {
+        parentId: change.parentId ?? undefined,
+        position: { x: change.x, y: change.y },
+      });
+    });
+  }
+
+  /** Same as `changeParent`, the name used in the React Flow 13 docs. */
+  changeParentNode(nodeId: string, parentId: string | null): void {
+    this.changeParent(nodeId, parentId);
+  }
+
+  /** The nodes, edges and viewport as a plain object, for saving and restoring a flow. */
+  toObject(): FlowJsonObject {
+    return {
+      nodes: this.store.props.nodes().map((n) => ({ ...n })),
+      edges: this.store.props.edges().map((e) => ({ ...e })),
+      viewport: this.store.viewport(),
+    };
+  }
+
+  /** The absolute rectangle of a node (or a user node object that is not in the flow). */
+  private getNodeRect(node: Node | { id: string }): Rect | null {
+    const nodeOrigin = this.store.props.nodeOrigin();
+    const internal = this.store.getNodeLookup().get(node.id);
+    if (internal) return nodeToRect(internal, nodeOrigin);
+    return 'position' in node ? nodeToRect(node as Node, nodeOrigin) : null;
+  }
+
+  /**
+   * The nodes that intersect a node or a rectangle. With `partially` (default) touching is enough, otherwise one
+   * of the two must contain the other completely. `nodes` limits the search.
+   */
+  getIntersectingNodes(nodeOrRect: Node | { id: string } | Rect, partially = true, nodes?: Node[]): Node[] {
+    const isRect = isRectObject(nodeOrRect);
+    const rect = isRect ? nodeOrRect : this.getNodeRect(nodeOrRect);
+    if (!rect) return [];
+    const nodeOrigin = this.store.props.nodeOrigin();
+    const lookup = this.store.getNodeLookup();
+
+    return (nodes ?? this.store.props.nodes()).filter((n) => {
+      const internal = lookup.get(n.id);
+      if (internal && !isRect && (n.id === (nodeOrRect as { id: string }).id || !internal.internals.positionAbsolute)) {
+        return false;
+      }
+      const current = nodeToRect(nodes ? n : (internal ?? n), nodeOrigin);
+      const overlap = getOverlappingArea(current, rect);
+      return (partially && overlap > 0) || isRectFullyOverlapped(overlap, current) || isRectFullyOverlapped(overlap, rect);
+    });
+  }
+
+  /** True when a node or rectangle intersects `area`. See `getIntersectingNodes` for `partially`. */
+  isNodeIntersecting(nodeOrRect: Node | { id: string } | Rect, area: Rect, partially = true): boolean {
+    const rect = isRectObject(nodeOrRect) ? nodeOrRect : this.getNodeRect(nodeOrRect);
+    if (!rect) return false;
+    const overlap = getOverlappingArea(rect, area);
+    return (partially && overlap > 0) || isRectFullyOverlapped(overlap, area) || isRectFullyOverlapped(overlap, rect);
+  }
+
+  /** The bounding rectangle of nodes (or node ids), in flow coordinates. */
+  getNodesBounds(nodes: (Node | InternalNode | string)[]): Rect {
+    return getNodesBounds(nodes, { nodeLookup: this.store.getNodeLookup(), nodeOrigin: this.store.props.nodeOrigin() });
   }
 
   /** Deletes nodes and edges. Edges connected to deleted nodes are deleted too. */
@@ -104,15 +206,15 @@ export class FlowService {
     return this.store.fitView(options);
   }
 
-  zoomIn(options?: { duration?: number }): Promise<boolean> {
+  zoomIn(options?: ViewportHelperFunctionOptions): Promise<boolean> {
     return this.store.zoomIn(options);
   }
 
-  zoomOut(options?: { duration?: number }): Promise<boolean> {
+  zoomOut(options?: ViewportHelperFunctionOptions): Promise<boolean> {
     return this.store.zoomOut(options);
   }
 
-  zoomTo(zoom: number, options?: { duration?: number }): Promise<boolean> {
+  zoomTo(zoom: number, options?: ViewportHelperFunctionOptions): Promise<boolean> {
     return this.store.zoomTo(zoom, options);
   }
 
@@ -124,12 +226,17 @@ export class FlowService {
     return this.store.viewport();
   }
 
-  setViewport(viewport: Viewport, options?: { duration?: number }): Promise<boolean> {
+  setViewport(viewport: Viewport, options?: ViewportHelperFunctionOptions): Promise<boolean> {
     return this.store.setViewport(viewport, options);
   }
 
-  setCenter(x: number, y: number, options?: { zoom?: number; duration?: number }): Promise<boolean> {
+  setCenter(x: number, y: number, options?: SetCenterOptions): Promise<boolean> {
     return this.store.setCenter(x, y, options);
+  }
+
+  /** Moves the viewport so that a rectangle (in flow coordinates) fills the pane. */
+  fitBounds(bounds: Rect, options?: FitBoundsOptions): Promise<boolean> {
+    return this.store.fitBounds(bounds, options);
   }
 
   /** Converts screen coordinates (e.g. from a drop event) to flow coordinates. */
@@ -150,4 +257,13 @@ export class FlowService {
   updateNodeInternals(ids: string | string[]): void {
     for (const id of Array.isArray(ids) ? ids : [ids]) this.store.requestNodeUpdate(id);
   }
+}
+
+/**
+ * Provider factory for `FlowService`: one instance per store, so a flow and the `ngFlowProvider` around it share it.
+ * @internal
+ */
+export function flowServiceFactory(): FlowService {
+  const store = inject(FlowStore);
+  return (store.service ??= new FlowService());
 }

@@ -9,6 +9,8 @@ import {
   booleanAttribute,
   computed,
   contentChild,
+  contentChildren,
+  type OnInit,
   effect,
   inject,
   input,
@@ -42,6 +44,7 @@ import {
   type Rect,
   type SnapGrid,
   type Viewport,
+  type ViewportHelperFunctionOptions,
   type XYPosition,
 } from '@xyflow/system';
 
@@ -53,9 +56,10 @@ import {
 } from './connection-line.component';
 import { EdgeWrapperComponent } from './edge-wrapper.component';
 import { FlowStore, LIB } from './flow-store';
-import { FlowService } from './flow.service';
+import { FlowService, flowServiceFactory } from './flow.service';
 import { NodeWrapperComponent } from './node-wrapper.component';
 import { NodesSelectionComponent } from './nodes-selection.component';
+import { EdgeTypeTemplateDirective, NodeTypeTemplateDirective } from './type-templates';
 import { matchesKey } from './utils';
 import type {
   BeforeDelete,
@@ -84,6 +88,8 @@ import type {
   NodeMouseEvent,
   NodeTypes,
   ViewportEvent,
+  NodeChangesMiddleware,
+  EdgeChangesMiddleware,
 } from './types';
 
 /**
@@ -106,7 +112,10 @@ import type {
     NodesSelectionComponent,
     NgTemplateOutlet,
   ],
-  providers: [FlowStore, FlowService],
+  providers: [
+    { provide: FlowStore, useFactory: flowStoreFactory },
+    { provide: FlowService, useFactory: flowServiceFactory },
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   encapsulation: ViewEncapsulation.None,
   template: `
@@ -178,7 +187,7 @@ import type {
     style: 'position: relative; display: block; overflow: hidden; width: 100%; height: 100%; z-index: 0',
   },
 })
-export class FlowComponent implements FlowProps {
+export class FlowComponent implements FlowProps, OnInit {
   // --- data ------------------------------------------------------------------------------------
   /** The nodes. Use `[(nodes)]` with a signal for two-way binding. */
   readonly nodes = model<Node[]>([]);
@@ -190,6 +199,14 @@ export class FlowComponent implements FlowProps {
   readonly edgeTypes = input<EdgeTypes>({});
   /** Render edge labels in a shared layer above all nodes, so a node never covers a label. */
   readonly edgeLabelsAboveNodes = input(false, { transform: booleanAttribute });
+  /** Initial nodes for uncontrolled use, without `[(nodes)]`. Read and change them with `FlowService`. */
+  readonly defaultNodes = input<Node[]>();
+  /** Initial edges for uncontrolled use, without `[(edges)]`. */
+  readonly defaultEdges = input<Edge[]>();
+  /** Sees all node changes before they are emitted and applied. Return the changes that should go ahead. */
+  readonly nodeChangesMiddleware = input<NodeChangesMiddleware>();
+  /** Sees all edge changes before they are emitted and applied. */
+  readonly edgeChangesMiddleware = input<EdgeChangesMiddleware>();
   /** Applied to edges created by connecting handles. */
   readonly defaultEdgeOptions = input<DefaultEdgeOptions>();
 
@@ -263,6 +280,17 @@ export class FlowComponent implements FlowProps {
   readonly beforeDelete = input<BeforeDelete>();
   /** A custom connection line, as `<ng-template ngFlowConnectionLine let-line>`. */
   readonly connectionLineTemplate = contentChild(ConnectionLineTemplateDirective, { read: TemplateRef });
+
+  private readonly nodeTemplateDirectives = contentChildren(NodeTypeTemplateDirective);
+  private readonly edgeTemplateDirectives = contentChildren(EdgeTypeTemplateDirective);
+  /** Node types declared as `<ng-template ngFlowNodeType="...">`, by type name. */
+  readonly nodeTemplates = computed(
+    () => new Map(this.nodeTemplateDirectives().map((d) => [d.type(), d.template] as const)),
+  );
+  /** Edge types declared as `<ng-template ngFlowEdgeType="...">`, by type name. */
+  readonly edgeTemplates = computed(
+    () => new Map(this.edgeTemplateDirectives().map((d) => [d.type(), d.template] as const)),
+  );
 
   // --- appearance ------------------------------------------------------------------------------
   readonly colorMode = input<ColorMode>('light');
@@ -371,7 +399,7 @@ export class FlowComponent implements FlowProps {
   });
 
   constructor() {
-    this.store.props = this;
+    this.store.attach(this);
     this.store.domNode = this.host;
 
     const destroyRef = inject(DestroyRef);
@@ -397,9 +425,18 @@ export class FlowComponent implements FlowProps {
         translateExtent: this.translateExtent(),
         viewport: initial,
         onDraggingChange: (dragging) => this.store.paneDragging.set(dragging),
-        onPanZoomStart: (event, viewport) => this.moveStart.emit({ event, viewport }),
-        onPanZoom: (event, viewport) => this.move.emit({ event, viewport }),
-        onPanZoomEnd: (event, viewport) => this.moveEnd.emit({ event, viewport }),
+        onPanZoomStart: (event, viewport) => {
+          this.moveStart.emit({ event, viewport });
+          for (const handler of this.store.viewportHandlers) handler.onStart?.(viewport);
+        },
+        onPanZoom: (event, viewport) => {
+          this.move.emit({ event, viewport });
+          for (const handler of this.store.viewportHandlers) handler.onChange?.(viewport);
+        },
+        onPanZoomEnd: (event, viewport) => {
+          this.moveEnd.emit({ event, viewport });
+          for (const handler of this.store.viewportHandlers) handler.onEnd?.(viewport);
+        },
       });
       this.store.panZoomReady.set(true);
       this.init.emit(this.api);
@@ -519,6 +556,26 @@ export class FlowComponent implements FlowProps {
     });
   }
 
+  ngOnInit(): void {
+    // Uncontrolled mode: the defaults fill the models unless the flow is controlled.
+    const defaultNodes = this.defaultNodes();
+    const defaultEdges = this.defaultEdges();
+    if (defaultNodes) {
+      if (this.nodes().length) {
+        console.warn('[@hesh/angular-flow] Both [nodes] and [defaultNodes] are set. [defaultNodes] is ignored.');
+      } else {
+        this.nodes.set(defaultNodes);
+      }
+    }
+    if (defaultEdges) {
+      if (this.edges().length) {
+        console.warn('[@hesh/angular-flow] Both [edges] and [defaultEdges] are set. [defaultEdges] is ignored.');
+      } else {
+        this.edges.set(defaultEdges);
+      }
+    }
+  }
+
   /** Marks this flow as the one that receives keyboard shortcuts. */
   protected activate(): void {
     this.registry.activate(this.store.flowId);
@@ -536,13 +593,13 @@ export class FlowComponent implements FlowProps {
   fitViewport(options?: FitViewOptions) {
     return this.api.fitView(options);
   }
-  zoomIn(options?: { duration?: number }) {
+  zoomIn(options?: ViewportHelperFunctionOptions) {
     return this.api.zoomIn(options);
   }
-  zoomOut(options?: { duration?: number }) {
+  zoomOut(options?: ViewportHelperFunctionOptions) {
     return this.api.zoomOut(options);
   }
-  setViewport(viewport: Viewport, options?: { duration?: number }) {
+  setViewport(viewport: Viewport, options?: ViewportHelperFunctionOptions) {
     return this.api.setViewport(viewport, options);
   }
   getViewport(): Viewport {
@@ -719,6 +776,16 @@ export class FlowComponent implements FlowProps {
     this.onPanePointerUp(event);
     this.suppressNextPaneClick = false;
   }
+}
+
+/** A flow inside an `ngFlowProvider` uses the provider's store; otherwise it gets its own. */
+function flowStoreFactory(): FlowStore {
+  const parent = inject(FlowStore, { optional: true, skipSelf: true });
+  if (parent?.shared) {
+    if (!parent.isAttached) return parent;
+    console.warn('[@hesh/angular-flow] An ngFlowProvider supports one <ng-flow>. This flow uses its own state.');
+  }
+  return new FlowStore();
 }
 
 /** Control on macOS is used for the context menu, so the zoom key is Meta there. */

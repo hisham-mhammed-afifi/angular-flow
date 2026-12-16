@@ -25,6 +25,11 @@ app-root { display: flex; flex-direction: column; height: 100vh; }
 .toolbar__stats { font-size: 12px; color: #64748b; }
 .toolbar button, .inspector input { font: inherit; font-size: 13px; }
 .toolbar button { border: 1px solid #c7d2fe; background: #eef2ff; color: #4338ca; border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+.inspector-pane { width: 260px; padding: 16px; border-left: 1px solid #e2e8f0; background: #f8fafc; overflow: auto; }
+.inspector-pane h2 { font-size: 16px; margin: 0 0 8px; }
+.inspector__field { display: block; font-size: 12px; color: #475569; margin: 8px 0; }
+.inspector__field input { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; padding: 6px 8px; border: 1px solid #cbd5e1; border-radius: 6px; font: inherit; font-size: 13px; }
+.toolbar button:disabled { opacity: .5; cursor: default; }
 .inspector { display: flex; align-items: center; gap: 8px; background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px 10px; box-shadow: 0 2px 8px rgba(0,0,0,.08); font-size: 13px; }
 .inspector input { width: 320px; padding: 4px 8px; border: 1px solid #cbd5e1; border-radius: 6px; }
 
@@ -59,3 +64,14 @@ app-root { display: flex; flex-direction: column; height: 100vh; }
 .node-actions button { font: inherit; font-size: 12px; border: 1px solid #c7d2fe; background: #eef2ff; color: #4338ca; border-radius: 6px; padding: 3px 8px; cursor: pointer; }
 .node-actions button.danger { border-color: #fecaca; background: #fef2f2; color: #b91c1c; }
 .mini-toolbar { fill: #f59e0b; }
+
+/* ---- hooks demo ---- */
+.hooks__sidebar dl { margin: 0 0 12px; font-size: 12px; }
+.hooks__sidebar dt { font-family: ui-monospace, monospace; color: #4338ca; margin-top: 8px; }
+.hooks__sidebar dd { margin: 2px 0 0; color: #334155; word-break: break-all; }
+.hooks__buttons { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.hooks__buttons button { font: inherit; font-size: 12px; border: 1px solid #c7d2fe; background: #eef2ff; color: #4338ca; border-radius: 6px; padding: 4px 8px; cursor: pointer; }
+.hooks__log { margin: 0; padding-left: 16px; font-size: 12px; color: #475569; }
+.hooks-note { position: relative; min-width: 140px; padding: 10px 12px; background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 12px; }
+.hooks-note.overlap { border-color: #ef4444; box-shadow: 0 0 0 2px rgba(239,68,68,.35); }
+.hooks-note--color label { display: flex; align-items: center; gap: 8px; }

@@ -109,24 +109,131 @@ Built-in node types: `default`, `input`, `output`, `group`.
 
 ## The flow API (`useReactFlow` equivalent)
 
-Inject `FlowService` in any component inside `<ng-flow>` (nodes, edges, panels), or reach it from outside via
-`viewChild(FlowComponent).api` or the `(init)` output:
+Inject `FlowService` in any component inside `<ng-flow>` (nodes, edges, panels). For components outside the flow, put
+`ngFlowProvider` around them (see below). It is also on the `(init)` output and on `FlowComponent.api`.
 
 | Method | |
 |---|---|
 | `getNodes()`, `getNode(id)`, `getEdges()`, `getEdge(id)`, `getInternalNode(id)` | read |
 | `setNodes()`, `setEdges()`, `addNodes()`, `addEdges()` | write |
-| `updateNode(id, patch)`, `updateNodeData(id, patch)`, `updateEdge(id, patch)` | update |
+| `updateNode(id, patch, { replace })`, `updateNodeData(id, patch, { replace })` | update nodes |
+| `updateEdge(id, patch, { replace })`, `updateEdgeData(id, patch, { replace })` | update edges |
 | `deleteElements({ nodes, edges })` | delete (connected edges too) |
-| `fitView()`, `zoomIn()`, `zoomOut()`, `zoomTo()`, `setViewport()`, `getViewport()`, `setCenter()` | viewport |
+| `toObject()` | `{ nodes, edges, viewport }`, to save and restore a flow |
+| `getIntersectingNodes(nodeOrRect, partially?, nodes?)`, `isNodeIntersecting(nodeOrRect, area, partially?)` | geometry |
+| `getNodesBounds(nodesOrIds)` | bounding rectangle |
+| `getNodeConnections({ nodeId, type, handleId })` | connections of a node |
+| `changeParent(nodeId, parentId \| null)` (alias `changeParentNode`) | move a node into or out of a parent, keeping its place on screen |
+| `fitView()`, `fitBounds(rect)`, `zoomIn()`, `zoomOut()`, `zoomTo()`, `setViewport()`, `getViewport()`, `setCenter()` | viewport |
 | `screenToFlowPosition()`, `flowToScreenPosition()` | coordinates (e.g. drag and drop) |
 | `updateNodeInternals(id)` | re-measure after handles change |
 
+All viewport methods take `{ duration, ease, interpolate }` (`'smooth'` or `'linear'`):
+
+```ts
+flow.zoomIn({ duration: 600, interpolate: 'linear' });
+flow.setCenter(100, 100, { zoom: 1.5, duration: 800, ease: (t) => 1 - (1 - t) ** 3 });
+flow.fitBounds(flow.getNodesBounds(selected), { padding: 0.5, duration: 500 });
+```
+
 Signals: `nodes`, `edges`, `viewport`, `connection`, `nodesInitialized`.
+
+### Save and restore
+
+```ts
+const saved = JSON.stringify(flow.toObject());          // nodes, edges, viewport
+const { nodes, edges, viewport } = JSON.parse(saved);
+flow.setNodes(nodes); flow.setEdges(edges); flow.setViewport(viewport, { duration: 300 });
+```
+
+## Signal helpers (the React Flow hooks)
+
+Call these in an injection context (a field initializer or constructor) inside `<ng-flow>` or an `ngFlowProvider`.
+Ids may be a string or a signal.
+
+| React Flow | Angular |
+|---|---|
+| `useNodes()`, `useEdges()` | `injectNodes()`, `injectEdges()` |
+| `useNode(id)`, `useEdge(id)`, `useInternalNode(id)` | `injectNode(id)`, `injectEdge(id)`, `injectInternalNode(id)` |
+| `useNodesData(ids)` | `injectNodesData(id \| ids)`: only `id`, `type`, `data`; quiet while nodes move |
+| `useNodeConnections()` | `injectNodeConnections()` |
+| `useConnection()` | `injectConnection()` or `injectConnection((c) => c.inProgress)` |
+| `useViewport()` | `injectViewport()` |
+| `useNodesInitialized()` | `injectNodesInitialized()` |
+| `useKeyPress(key)` | `injectKeyPress('Shift')`, `injectKeyPress('Meta+s')`, `injectKeyPress(['a', 'b'])` (works anywhere) |
+| `useOnSelectionChange()` | `onSelectionChange(({ nodes, edges }) => ...)` or the `(selectionChange)` output |
+| `useOnViewportChange()` | `onViewportChange({ onStart, onChange, onEnd })` or `[(viewport)]` |
+| `useNodeId()` | `inject(NodeContext).id` |
+| `useUpdateNodeInternals()` | `FlowService.updateNodeInternals()` |
+| `useNodesState()`, `useEdgesState()` | not needed: a `signal()` with `[(nodes)]` does the same |
+
+```ts
+@Component({ ... })
+class Sidebar {
+  readonly nodes = injectNodes();
+  readonly shift = injectKeyPress('Shift');
+  readonly selectedData = injectNodesData(this.selectedId); // selectedId: Signal<string>
+}
+```
+
+## Using the API outside `<ng-flow>` (`ngFlowProvider`)
+
+Like `<ReactFlowProvider>`: put `ngFlowProvider` on an element that contains the flow and the components that need it.
+
+```html
+<div ngFlowProvider>
+  <app-sidebar />        <!-- inject(FlowService), injectNodes(), ... -->
+  <ng-flow [(nodes)]="nodes" />
+</div>
+```
+
+It also works as a host directive: `hostDirectives: [FlowProviderDirective]`. The `<ng-flow>` inside shares the
+provider's state, and nodes added through the service before the flow renders are handed to it. A provider serves one
+flow; a flow inside another flow's node (or a second flow) gets its own state.
+
+## Template node and edge types
+
+Besides component types, declare types as templates inside `<ng-flow>`. The implicit context holds the same props a
+component receives as inputs. Handles, `inject(NodeContext)` and `inject(FlowService)` work in templates.
+
+```html
+<ng-flow [(nodes)]="nodes" [(edges)]="edges">
+  <ng-template ngFlowNodeType="message" let-node>
+    <ng-flow-handle type="target" position="left" />
+    {{ node.data.text }}
+    <ng-flow-handle type="source" position="right" />
+  </ng-template>
+  <ng-template ngFlowEdgeType="thick" let-edge>
+    <ng-flow-base-edge [id]="edge.id" [path]="pathFor(edge)" />
+  </ng-template>
+</ng-flow>
+```
+
+An entry in `[nodeTypes]` / `[edgeTypes]` with the same name wins over a template.
+
+## Uncontrolled mode
+
+Without `[(nodes)]` / `[(edges)]`, pass the initial elements as `[defaultNodes]` / `[defaultEdges]`. The flow keeps
+the state itself; read and change it with `FlowService` or the `inject*` helpers.
+
+```html
+<ng-flow [defaultNodes]="initialNodes" [defaultEdges]="initialEdges" />
+```
+
+## Change middleware
+
+`[nodeChangesMiddleware]` and `[edgeChangesMiddleware]` see every change list before it is emitted and applied.
+Return the changes that should go ahead:
+
+```ts
+readonly keepLocked = (changes: NodeChange[]) => changes.filter((c) => !(c.type === 'remove' && c.id === 'locked'));
+```
+
+Edges created by connecting handles (`autoConnect`) are added directly and do not pass the edge middleware.
 
 ## `<ng-flow>` inputs and outputs
 
-**Inputs**: `nodes`, `edges` (two-way), `nodeTypes`, `edgeTypes`, `defaultEdgeOptions`, `fitView`, `fitViewOptions`,
+**Inputs**: `nodes`, `edges` (two-way), `defaultNodes`, `defaultEdges`, `nodeChangesMiddleware`, `edgeChangesMiddleware`, `nodeTypes`, `edgeTypes`, `defaultEdgeOptions`, `fitView`, `fitViewOptions`,
 `minZoom`, `maxZoom`, `defaultViewport`, `translateExtent`, `panOnDrag`, `panOnScroll`, `zoomOnScroll`, `zoomOnPinch`,
 `zoomOnDoubleClick`, `nodesDraggable`, `nodesConnectable`, `elementsSelectable`, `snapToGrid`, `snapGrid`,
 `nodeOrigin`, `nodeExtent`, `connectionMode`, `connectionLineType`, `connectionRadius`, `isValidConnection`,

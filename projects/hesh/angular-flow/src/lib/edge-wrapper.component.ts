@@ -9,7 +9,7 @@ import {
   signal,
   type Type,
 } from '@angular/core';
-import { NgComponentOutlet } from '@angular/common';
+import { NgComponentOutlet, NgTemplateOutlet } from '@angular/common';
 import {
   Position,
   XYHandle,
@@ -23,7 +23,7 @@ import {
 
 import { EdgeContext } from './edge-context';
 import { FlowStore, type RenderedEdge } from './flow-store';
-import type { Edge } from './types';
+import type { Edge, EdgeTemplateContext, EdgeTemplateProps } from './types';
 import {
   BezierEdgeComponent,
   SmoothStepEdgeComponent,
@@ -74,11 +74,15 @@ const EDGE_INPUTS = [
 
 @Component({
   selector: 'ng-flow-edge-wrapper',
-  imports: [NgComponentOutlet],
+  imports: [NgComponentOutlet, NgTemplateOutlet],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (!reconnecting()) {
-      <ng-container *ngComponentOutlet="component(); inputs: componentInputs(); injector: edgeInjector" />
+      @if (template(); as tpl) {
+        <ng-container *ngTemplateOutlet="tpl; context: templateContext(); injector: edgeInjector" />
+      } @else {
+        <ng-container *ngComponentOutlet="component(); inputs: componentInputs(); injector: edgeInjector" />
+      }
     }
     @if (reconnectable(); as which) {
       <svg>
@@ -142,10 +146,18 @@ export class EdgeWrapperComponent {
   readonly edge = computed<Edge>(() => this.rendered().edge);
   readonly type = computed(() => this.edge().type ?? 'default');
 
+  /** A `<ng-template ngFlowEdgeType>` for this type, unless the `edgeTypes` input has a component for it. */
+  readonly template = computed(() => {
+    const type = this.type();
+    if (this.store.props.edgeTypes()[type]) return undefined;
+    return this.store.props.edgeTemplates().get(type);
+  });
+
   readonly component = computed<Type<unknown>>(() => {
     const type = this.type();
     const component = this.store.props.edgeTypes()[type] ?? builtinEdgeTypes[type];
     if (!component) {
+      if (this.template()) return BezierEdgeComponent;
       const message = errorMessages['error011'](type);
       console.warn(`[@hesh/angular-flow] ${message} Using fallback type "default".`);
       queueMicrotask(() => this.store.onError('011', message));
@@ -201,13 +213,16 @@ export class EdgeWrapperComponent {
       .join(' ');
   });
 
-  readonly componentInputs = computed(() => {
+  readonly templateContext = computed<EdgeTemplateContext>(() => ({ $implicit: this.edgeProps() }));
+
+  /** All props of the edge, passed as inputs to components and as the context of templates. */
+  readonly edgeProps = computed<EdgeTemplateProps>(() => {
     const r = this.rendered();
     const edge = r.edge;
     const defaults = this.store.props.defaultEdgeOptions();
     const markerStart = edge.markerStart ?? defaults?.markerStart;
     const markerEnd = edge.markerEnd ?? defaults?.markerEnd;
-    const all: Record<(typeof EDGE_INPUTS)[number], unknown> = {
+    return {
       id: edge.id,
       type: this.type(),
       source: edge.source,
@@ -237,6 +252,10 @@ export class EdgeWrapperComponent {
       selectable: this.selectable(),
       deletable: edge.deletable ?? true,
     };
+  });
+
+  readonly componentInputs = computed(() => {
+    const all = this.edgeProps() as unknown as Record<(typeof EDGE_INPUTS)[number], unknown>;
     const names = this.componentInputNames();
     const inputs: Record<string, unknown> = {};
     for (const key of EDGE_INPUTS) {

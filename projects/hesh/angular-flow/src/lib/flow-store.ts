@@ -12,6 +12,7 @@ import {
   getConnectionsFromLookup,
   getHostForElement,
   getNodesInside,
+  getViewportForBounds,
   infiniteExtent,
   initialConnection,
   panBy as systemPanBy,
@@ -28,6 +29,7 @@ import {
   type EdgeChange,
   type EdgeLookup,
   type EdgePosition,
+  type FitBoundsOptions,
   type HandleType,
   type InternalNodeUpdate,
   type IsValidConnection,
@@ -37,11 +39,15 @@ import {
   type PanZoomInstance,
   type ParentLookup,
   type Rect,
+  type SetCenterOptions,
   type Transform,
+  type ViewportHelperFunctionOptions,
   type Viewport,
   type XYPosition,
 } from '@xyflow/system';
 
+import { createDetachedProps } from './detached-props';
+import type { FlowService } from './flow.service';
 import type { Edge, FitViewOptions, FlowProps, InternalNode, Node } from './types';
 import { applyEdgeChanges, applyNodeChanges } from './utils';
 
@@ -88,8 +94,56 @@ export class FlowStore {
   /** Measuring needs a real DOM, so it is skipped when rendering on the server. */
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
 
-  /** Set by `FlowComponent` in its constructor. */
-  props!: FlowProps;
+  private readonly propsSignal = signal<FlowProps>(createDetachedProps());
+
+  /**
+   * The inputs and outputs of the attached `<ng-flow>`, or plain detached signals while there is none. Reactive:
+   * computeds that read it update when a flow attaches or detaches.
+   */
+  get props(): FlowProps {
+    return this.propsSignal();
+  }
+  set props(value: FlowProps) {
+    this.propsSignal.set(value);
+  }
+
+  /** True for the store of an `ngFlowProvider`: it outlives the flow and may be reused by one `<ng-flow>`. */
+  shared = false;
+  /** True while an `<ng-flow>` uses this store. */
+  isAttached = false;
+  /** The `FlowService` of this store, so a provider and its flow share one instance. */
+  service?: FlowService;
+
+  /** Handlers registered with `onViewportChange`. */
+  readonly viewportHandlers = new Set<{
+    onStart?: (viewport: Viewport) => void;
+    onChange?: (viewport: Viewport) => void;
+    onEnd?: (viewport: Viewport) => void;
+  }>();
+
+  /**
+   * Connects an `<ng-flow>` to this store. Nodes and edges that were added while no flow was attached (through a
+   * provider) are handed to the flow, unless the flow has its own.
+   */
+  attach(next: FlowProps): void {
+    if (!this.isAttached) {
+      const previous = this.propsSignal();
+      if (!next.nodes().length && previous.nodes().length) next.nodes.set(previous.nodes());
+      if (!next.edges().length && previous.edges().length) next.edges.set(previous.edges());
+    }
+    this.isAttached = true;
+    this.propsSignal.set(next);
+  }
+
+  /** Disconnects the flow. The nodes and edges stay, so a provider keeps its state. */
+  detach(): void {
+    if (!this.isAttached) return;
+    const current = this.propsSignal();
+    this.isAttached = false;
+    this.propsSignal.set(createDetachedProps(current.nodes(), current.edges()));
+    this.nodeElements.clear();
+    this.panZoomReady.set(false);
+  }
 
   readonly nodeLookup = new Map<string, InternalNode>();
   readonly parentLookup: ParentLookup<InternalNode> = new Map();
@@ -208,6 +262,25 @@ export class FlowStore {
   /** The number of selected nodes. */
   readonly selectedNodeCount = computed(() => this.internalNodes().filter((n) => n.selected).length);
 
+  /** The selected nodes and edges. Only changes when the set of selected ids changes. */
+  readonly selection = computed(
+    () => ({
+      nodes: this.props.nodes().filter((n) => n.selected),
+      edges: this.props.edges().filter((e) => e.selected),
+    }),
+    {
+      equal: (a, b) =>
+        a.nodes.length === b.nodes.length &&
+        a.edges.length === b.edges.length &&
+        a.nodes.every((n, i) => n.id === b.nodes[i].id) &&
+        a.edges.every((e, i) => e.id === b.edges[i].id),
+    },
+  );
+
+  /** Nodes and edges by id. */
+  readonly nodesById = computed(() => new Map(this.props.nodes().map((n) => [n.id, n])));
+  readonly edgesById = computed(() => new Map(this.props.edges().map((e) => [e.id, e])));
+
   /** The highest z-index of any node. Layers that must stay above all nodes use `maxNodeZ + 1`. */
   readonly maxNodeZ = computed(() => this.internalNodes().reduce((max, n) => Math.max(max, n.internals.z), 0));
 
@@ -248,12 +321,16 @@ export class FlowStore {
   // ---------------------------------------------------------------------------------------------
 
   triggerNodeChanges(changes: NodeChange<Node>[]): void {
+    const middleware = this.props.nodeChangesMiddleware?.();
+    if (middleware && changes.length) changes = middleware(changes);
     if (!changes.length) return;
     this.props.nodeChanges.emit(changes);
     this.props.nodes.set(applyNodeChanges(changes, this.props.nodes()));
   }
 
   triggerEdgeChanges(changes: EdgeChange<Edge>[]): void {
+    const middleware = this.props.edgeChangesMiddleware?.();
+    if (middleware && changes.length) changes = middleware(changes);
     if (!changes.length) return;
     this.props.edgeChanges.emit(changes);
     this.props.edges.set(applyEdgeChanges(changes, this.props.edges()));
@@ -345,6 +422,8 @@ export class FlowStore {
     this.resizeObserver = null;
     this.panZoom?.destroy();
     this.panZoom = null;
+    if (!this.shared) this.viewportHandlers.clear();
+    this.detach();
   }
 
   /** The state XYDrag needs. Shared by node drags and the drag of the selection box. */
@@ -692,28 +771,41 @@ export class FlowStore {
     );
   }
 
-  zoomIn(options?: { duration?: number }): Promise<boolean> {
+  zoomIn(options?: ViewportHelperFunctionOptions): Promise<boolean> {
     return this.panZoom?.scaleBy(1.2, options) ?? Promise.resolve(false);
   }
 
-  zoomOut(options?: { duration?: number }): Promise<boolean> {
+  zoomOut(options?: ViewportHelperFunctionOptions): Promise<boolean> {
     return this.panZoom?.scaleBy(1 / 1.2, options) ?? Promise.resolve(false);
   }
 
-  zoomTo(zoom: number, options?: { duration?: number }): Promise<boolean> {
+  zoomTo(zoom: number, options?: ViewportHelperFunctionOptions): Promise<boolean> {
     return this.panZoom?.scaleTo(zoom, options) ?? Promise.resolve(false);
   }
 
-  setViewport(viewport: Viewport, options?: { duration?: number }): Promise<boolean> {
+  setViewport(viewport: Viewport, options?: ViewportHelperFunctionOptions): Promise<boolean> {
     return this.panZoom?.setViewport(viewport, options) ?? Promise.resolve(false);
   }
 
-  setCenter(x: number, y: number, options?: { zoom?: number; duration?: number }): Promise<boolean> {
+  setCenter(x: number, y: number, options?: SetCenterOptions): Promise<boolean> {
     const zoom = options?.zoom ?? this.props.maxZoom();
-    return this.setViewport(
-      { x: this.width() / 2 - x * zoom, y: this.height() / 2 - y * zoom, zoom },
-      { duration: options?.duration },
+    const { zoom: _zoom, ...viewportOptions } = options ?? {};
+    void _zoom;
+    return this.setViewport({ x: this.width() / 2 - x * zoom, y: this.height() / 2 - y * zoom, zoom }, viewportOptions);
+  }
+
+  /** Moves the viewport so that `bounds` (in flow coordinates) fills the pane. */
+  fitBounds(bounds: Rect, options: FitBoundsOptions = {}): Promise<boolean> {
+    const { padding, ...viewportOptions } = options;
+    const viewport = getViewportForBounds(
+      bounds,
+      this.width(),
+      this.height(),
+      this.props.minZoom(),
+      this.props.maxZoom(),
+      padding ?? 0.1,
     );
+    return this.setViewport(viewport, viewportOptions);
   }
 
   /** Converts a screen position (e.g. `event.clientX/Y`) to a flow position. */

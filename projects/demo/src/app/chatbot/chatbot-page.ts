@@ -1,8 +1,10 @@
-import { ChangeDetectionStrategy, Component, computed, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import {
   BackgroundComponent,
   ControlsComponent,
   FlowComponent,
+  FlowProviderDirective,
+  FlowService,
   MarkerType,
   MiniMapComponent,
   NodeToolbarComponent,
@@ -16,7 +18,9 @@ import {
   type ReconnectStartEvent,
 } from '@hesh/angular-flow';
 
-import { chatNodeTypes, paletteItems, type ChatNode, type ChatNodeData } from './chatbot-nodes';
+import { chatNodeTypes, type ChatNode, type ChatNodeData } from './chatbot-nodes';
+import { ChatInspector } from './chat-inspector';
+import { ChatPalette, DND_TYPE, createChatNode } from './chat-palette';
 
 const initialNodes: ChatNode[] = [
   { id: 'start', type: 'start', position: { x: 0, y: 160 }, data: { text: 'User opens the chat' }, deletable: false },
@@ -50,31 +54,25 @@ const initialEdges: Edge[] = [
   { id: 'e-menu-agent', source: 'menu', sourceHandle: 'human', target: 'agent' },
 ];
 
-const DND_TYPE = 'application/x-chatbot-node';
+const STORAGE_KEY = 'ng-flow-chatbot-saved';
 
 @Component({
   selector: 'app-chatbot-page',
-  imports: [FlowComponent, BackgroundComponent, ControlsComponent, MiniMapComponent, PanelComponent, NodeToolbarComponent],
+  imports: [
+    FlowComponent,
+    BackgroundComponent,
+    ControlsComponent,
+    MiniMapComponent,
+    PanelComponent,
+    NodeToolbarComponent,
+    ChatPalette,
+    ChatInspector,
+  ],
+  // The provider makes `FlowService` available to the palette and the inspector, which sit outside <ng-flow>.
+  hostDirectives: [FlowProviderDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <aside class="palette">
-      <h2>Chatbot builder</h2>
-      <p class="hint">Drag a block onto the canvas.</p>
-      @for (item of palette; track item.type) {
-        <div class="palette__item" draggable="true" (dragstart)="onDragStart($event, item.type)">
-          <span>{{ item.icon }}</span> {{ item.label }}
-        </div>
-      }
-      <div class="hint">
-        <p><b>Connect:</b> drag from a dot to another dot.</p>
-        <p><b>Reconnect:</b> drag the end of a link to another dot. Drop it on the canvas to delete it.</p>
-        <p><b>New block:</b> drop a link on the empty canvas.</p>
-        <p><b>Click to connect:</b> click a dot, then another.</p>
-        <p><b>Select many:</b> Shift + drag on the canvas, then drag the box.</p>
-        <p><b>Pan:</b> hold Space and drag.</p>
-        <p><b>Delete:</b> select, then Backspace / Delete.</p>
-      </div>
-    </aside>
+    <app-chat-palette />
 
     <main class="canvas" (dragover)="onDragOver($event)" (drop)="onDrop($event)">
       <ng-flow
@@ -96,6 +94,8 @@ const DND_TYPE = 'application/x-chatbot-node';
         <ng-flow-panel position="top-right">
           <div class="toolbar">
             <span class="toolbar__stats">{{ nodes().length }} blocks · {{ edges().length }} links</span>
+            <button type="button" (click)="save()">Save</button>
+            <button type="button" (click)="restore()" [disabled]="!hasSaved()">Restore</button>
             <button type="button" (click)="exportJson()">Export JSON</button>
           </div>
         </ng-flow-panel>
@@ -110,24 +110,13 @@ const DND_TYPE = 'application/x-chatbot-node';
               }
             </div>
           </ng-flow-node-toolbar>
-          <ng-flow-panel position="bottom-center">
-            <div class="inspector">
-              <b>{{ node.type }}</b>
-              @if (node.data.text !== undefined) {
-                <input [value]="node.data.text" (input)="updateSelected('text', $any($event.target).value)" />
-              } @else if (node.data.condition !== undefined) {
-                <input [value]="node.data.condition" (input)="updateSelected('condition', $any($event.target).value)" />
-              } @else if (node.data.url !== undefined) {
-                <input [value]="node.data.url" (input)="updateSelected('url', $any($event.target).value)" />
-              }
-            </div>
-          </ng-flow-panel>
         }
       </ng-flow>
       @if (lastEvent()) {
         <div class="event-log">{{ lastEvent() }}</div>
       }
     </main>
+    <app-chat-inspector />
 
     @if (exported()) {
       <div class="modal" (click)="exported.set(null)">
@@ -138,7 +127,8 @@ const DND_TYPE = 'application/x-chatbot-node';
   host: { class: 'chatbot-page' },
 })
 export class ChatbotPage {
-  private readonly flow = viewChild.required(FlowComponent);
+  private readonly flow = inject(FlowService);
+  readonly hasSaved = signal(typeof localStorage !== 'undefined' && !!localStorage.getItem(STORAGE_KEY));
 
   readonly nodes = signal<ChatNode[]>(initialNodes);
   readonly edges = signal<Edge[]>(initialEdges);
@@ -146,7 +136,6 @@ export class ChatbotPage {
   readonly exported = signal<string | null>(null);
 
   readonly nodeTypes = chatNodeTypes;
-  readonly palette = paletteItems;
 
   readonly defaultEdgeOptions: DefaultEdgeOptions = {
     type: 'smoothstep',
@@ -188,7 +177,7 @@ export class ChatbotPage {
     if (this.reconnecting() || connectionState.isValid || !connectionState.fromHandle) return;
     if (connectionState.fromHandle.type !== 'source') return;
     const point = 'changedTouches' in event ? event.changedTouches[0] : event;
-    const position = this.flow().screenToFlowPosition({ x: point.clientX, y: point.clientY });
+    const position = this.flow.screenToFlowPosition({ x: point.clientX, y: point.clientY });
     const id = `message-${crypto.randomUUID().slice(0, 8)}`;
     const { nodeId, id: handleId } = connectionState.fromHandle;
     this.nodes.update((nodes) => [
@@ -221,11 +210,6 @@ export class ChatbotPage {
     return `${c.source}${c.sourceHandle ? ':' + c.sourceHandle : ''} → ${c.target}`;
   }
 
-  onDragStart(event: DragEvent, type: string): void {
-    event.dataTransfer?.setData(DND_TYPE, type);
-    if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
-  }
-
   onDragOver(event: DragEvent): void {
     event.preventDefault();
     if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
@@ -234,24 +218,11 @@ export class ChatbotPage {
   onDrop(event: DragEvent): void {
     event.preventDefault();
     const type = event.dataTransfer?.getData(DND_TYPE);
-    const item = this.palette.find((p) => p.type === type);
-    if (!item) return;
-
-    const position = this.flow().screenToFlowPosition({ x: event.clientX, y: event.clientY });
-    const node: ChatNode = {
-      id: `${type}-${crypto.randomUUID().slice(0, 8)}`,
-      type: item.type,
-      position,
-      data: structuredClone(item.data),
-    };
-    this.nodes.update((nodes) => [...nodes, node]);
-    this.lastEvent.set(`Added ${item.label}`);
-  }
-
-  updateSelected(key: keyof ChatNodeData, value: string): void {
-    const node = this.selectedNode();
+    if (!type) return;
+    const node = createChatNode(type, this.flow.screenToFlowPosition({ x: event.clientX, y: event.clientY }));
     if (!node) return;
-    this.flow().api.updateNodeData(node.id, { [key]: value });
+    this.flow.addNodes(node);
+    this.lastEvent.set(`Added ${node.type} block`);
   }
 
   /** Node toolbar: copy the selected block, offset a little, and select the copy. */
@@ -273,7 +244,25 @@ export class ChatbotPage {
   /** Node toolbar: delete the selected block and its links. */
   deleteSelected(): void {
     const node = this.selectedNode();
-    if (node) void this.flow().api.deleteElements({ nodes: [{ id: node.id }] });
+    if (node) void this.flow.deleteElements({ nodes: [{ id: node.id }] });
+  }
+
+  /** Saves nodes, edges and viewport with `FlowService.toObject()`. */
+  save(): void {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(this.flow.toObject()));
+    this.hasSaved.set(true);
+    this.lastEvent.set('Saved');
+  }
+
+  /** Puts the saved flow back, including where the canvas was looking. */
+  restore(): void {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (!saved) return;
+    const { nodes, edges, viewport } = JSON.parse(saved);
+    this.flow.setNodes(nodes);
+    this.flow.setEdges(edges);
+    void this.flow.setViewport(viewport, { duration: 300 });
+    this.lastEvent.set('Restored');
   }
 
   exportJson(): void {
