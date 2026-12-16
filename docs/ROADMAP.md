@@ -368,17 +368,22 @@ Notes on how it differs from the plan above:
 
 ---
 
-## Phase 9: Quality and release (v1.0)
+## Phase 9: Quality and release (v1.0) ✅ ready to publish
+
+Everything is in the repository; publishing, pushing and deploying are left to the maintainer (checklist in
+[COMPATIBILITY.md](COMPATIBILITY.md#one-time-repository-setup-maintainers)). The first version is **1.0.0-rc.0**, published
+on the `next` tag.
 
 | Item | Work | Size |
 |---|---|---|
-| Unit tests | Vitest for the store, the changes, selection, deleting, the service, and helpers. Target: 80% on the store. | M |
-| Component tests | render `<ng-flow>` in jsdom or the browser test runner: nodes, edges, handles | M |
-| E2E | Playwright against the demo: drag, connect, reconnect, box select, delete, palette drop, zoom (the checks done by hand in v0.1) | M |
-| CI | GitHub Actions: build the library, the tests, e2e, and a bundle size check | S |
-| Docs site | the demo app plus API pages, deployed to GitHub Pages | M |
-| Compatibility | Angular 22+ matrix; SSR smoke test; zoneless and zone.js both tested | S |
-| Release | check that the npm scope `@hesh` is yours; changesets for versions and changelog; `npm publish --access public` from CI with provenance | S |
+| Unit tests | ✅ coverage reporting (`npm run test:coverage`, v8, thresholds in `angular.json`) and a per-file floor of 80% for the store, the service and the helpers (`scripts/check-coverage.mjs`). The store is at 95% statements / 97% lines / 95% functions. | M |
+| Component tests | ✅ `flow.component.spec.ts` renders `<ng-flow>` with `renderFlow()` (jsdom): nodes, custom nodes, edges, handles, node and edge toolbars, resizer, background, controls, minimap, panel, viewport portal, two-way binding | M |
+| E2E | ✅ Playwright against the demo (`npm run e2e`): drag, connect, box select, delete, zoom, fit view, reconnect, palette drop, undo/redo, keyboard moves, plus the zone.js build | M |
+| CI | ✅ `.github/workflows/ci.yml`: build (library, demo, zone.js demo, `npm pack --dry-run`), tests with coverage, e2e, bundle size budget (`size-budget.json`), SSR smoke test, workflow lint | S |
+| Docs site | ✅ the demo is the examples site; `pages.yml` builds it with a base href and deploys it to GitHub Pages. API pages are the library README and the shipped types (a generated API reference is not included) | M |
+| Compatibility | ✅ peers `@angular/*` `^22.0.0`; real SSR smoke test (`ng build demo -c production,ssr` + `scripts/ssr-smoke.mjs`); zone.js and zoneless both tested; how to extend the matrix in [COMPATIBILITY.md](COMPATIBILITY.md) | S |
+| Release | ✅ changesets (pre-release mode, tag `rc`), `release.yml` publishes from CI with npm provenance (`scripts/publish.mjs`), complete library `package.json` (repository, homepage, files, sideEffects, publishConfig). ⏳ left to the maintainer: check the `@hesh` scope, create the repository, add the npm auth, `npm publish` | S |
+
 
 ---
 

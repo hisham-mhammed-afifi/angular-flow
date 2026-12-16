@@ -20,7 +20,7 @@ export class ThemeService {
     query?.addEventListener('change', resolve);
     effect(() => {
       const mode = this.mode();
-      localStorage.setItem(KEY, mode);
+      this.document.defaultView?.localStorage?.setItem(KEY, mode);
       resolve();
     });
     effect(() => {

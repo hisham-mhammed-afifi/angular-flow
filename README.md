@@ -1,59 +1,83 @@
-# AngularPackages
+# angular-packages
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.3.1.
+The workspace of **[`@hesh/angular-flow`](projects/hesh/angular-flow/README.md)**: node-based editors and interactive
+diagrams for Angular, with a React Flow 13 style API. It wraps [`@xyflow/system`](https://www.npmjs.com/package/@xyflow/system)
+(the core of React Flow and Svelte Flow) and uses signals, standalone components, OnPush and works zoneless.
 
-## Development server
-
-To start a local development server, run:
-
-```bash
-ng serve
-```
-
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
-
-## Code scaffolding
-
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
+## Install
 
 ```bash
-ng generate component component-name
+npm install @hesh/angular-flow          # 1.0.0-rc.*: use @hesh/angular-flow@next until 1.0.0
 ```
 
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
+Add the stylesheet to `angular.json`:
 
-```bash
-ng generate --help
+```json
+"styles": ["node_modules/@hesh/angular-flow/styles/style.css", "src/styles.css"]
 ```
 
-## Building
+## Quick start
 
-To build the project run:
+```ts
+import { Component, signal } from '@angular/core';
+import { FlowComponent, BackgroundComponent, ControlsComponent, type Node, type Edge } from '@hesh/angular-flow';
 
-```bash
-ng build
+@Component({
+  selector: 'app-root',
+  imports: [FlowComponent, BackgroundComponent, ControlsComponent],
+  template: `
+    <div style="height: 100vh">
+      <ng-flow [(nodes)]="nodes" [(edges)]="edges" fitView>
+        <ng-flow-background />
+        <ng-flow-controls />
+      </ng-flow>
+    </div>
+  `,
+})
+export class App {
+  nodes = signal<Node[]>([
+    { id: '1', type: 'input', position: { x: 0, y: 0 }, data: { label: 'Hello' } },
+    { id: '2', position: { x: 0, y: 100 }, data: { label: 'World' } },
+  ]);
+  edges = signal<Edge[]>([{ id: 'e1-2', source: '1', target: '2' }]);
+}
 ```
 
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
+## Documentation
 
-## Running unit tests
+- **Examples site:** https://GITHUB_OWNER.github.io/REPO_NAME/ (the `projects/demo` app: a chatbot builder, one page per feature, sub-flows, auto layout, theming, a stress test).
+- **Library guide and API:** [projects/hesh/angular-flow/README.md](projects/hesh/angular-flow/README.md)
+- **Compatibility** (Angular versions, zone.js, SSR): [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md)
+- **Performance numbers:** [docs/PERFORMANCE.md](docs/PERFORMANCE.md)
+- **Roadmap:** [docs/ROADMAP.md](docs/ROADMAP.md)
 
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
+## Workspace
 
-```bash
-ng test
-```
+| Path | What |
+|---|---|
+| `projects/hesh/angular-flow` | the library (`@hesh/angular-flow`, with `/layout` and `/history` entry points) |
+| `projects/demo` | the examples site, also the target of the e2e tests |
+| `e2e` | Playwright tests |
+| `scripts` | build and release helpers (CSS build, coverage floors, size budget, SSR smoke test, publish) |
+| `.github/workflows` | CI, GitHub Pages deploy, release |
 
-## Running end-to-end tests
+| Command | What |
+|---|---|
+| `npm start` | the examples site on http://localhost:4200 |
+| `npm run build:lib` | builds the library into `dist/hesh/angular-flow` |
+| `npm run build:demo` | builds the examples site |
+| `npm run test:coverage` | library unit and component tests with coverage and the per-file floors |
+| `npm run e2e` | Playwright tests against the demo, zoneless and with zone.js |
+| `npm run build:ssr` | prerenders demo pages in Node and checks the HTML |
+| `npm run check:size` | bundle size budget (after `build:lib`) |
+| `npm run changeset` | records a change for the next release |
 
-For end-to-end (e2e) testing, run:
+## Contributing
 
-```bash
-ng e2e
-```
+Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first: it covers the setup, the tests, the style of
+the code and how releases are made. In short: `npm ci`, make the change with a test, run `npm run test:coverage` and
+`npm run e2e`, add a changeset with `npm run changeset`, and open a pull request.
 
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
+## License
 
-## Additional Resources
-
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+MIT

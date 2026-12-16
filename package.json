@@ -9,7 +9,18 @@
     "test": "ng test",
     "build:css": "node scripts/build-css.mjs",
     "build:lib": "npm run build:css && ng build @hesh/angular-flow",
-    "build:demo": "ng build demo"
+    "build:demo": "ng build demo",
+    "test:lib": "ng test @hesh/angular-flow --watch=false",
+    "test:coverage": "ng test @hesh/angular-flow --watch=false --coverage && node scripts/check-coverage.mjs",
+    "e2e": "playwright test",
+    "e2e:ui": "playwright test --ui",
+    "build:ssr": "ng build demo -c production,ssr && node scripts/ssr-smoke.mjs",
+    "build:zone": "ng build demo -c production,zone",
+    "changeset": "changeset",
+    "version": "changeset version",
+    "release": "npm run build:lib && node scripts/publish.mjs",
+    "check:size": "node scripts/check-size.mjs",
+    "lint:workflows": "node scripts/lint-workflows.mjs"
   },
   "private": true,
   "packageManager": "npm@11.12.1",
@@ -29,7 +40,11 @@
     "@angular/cli": "^22.3.1",
     "@angular/compiler-cli": "^22.3.0",
     "@angular/platform-server": "^22.3.3",
+    "@angular/ssr": "^22.3.1",
+    "@changesets/cli": "^3.2.0",
     "@dagrejs/dagre": "^3.1.5",
+    "@playwright/test": "^1.66.0",
+    "@vitest/coverage-v8": "^5.1.2",
     "axe-core": "^4.14.1",
     "elkjs": "^0.12.2",
     "html-to-image": "^1.11.13",
@@ -38,6 +53,11 @@
     "postcss-nested": "^9.0.1",
     "prettier": "^3.8.1",
     "typescript": "~6.0.2",
-    "vitest": "^5.0.0"
-  }
+    "vitest": "^5.0.0",
+    "yaml": "^2.9.1",
+    "zone.js": "^0.16.4"
+  },
+  "workspaces": [
+    "projects/hesh/angular-flow"
+  ]
 }

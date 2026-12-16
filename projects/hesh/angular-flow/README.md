@@ -3,13 +3,19 @@
 Node-based editors and interactive diagrams for Angular, with a React Flow-style API.
 Built on [`@xyflow/system`](https://www.npmjs.com/package/@xyflow/system), the same core that powers React Flow and Svelte Flow, so dragging, zooming and connecting behave the same way.
 
-Requires Angular 22+. Works zoneless, uses signals and standalone components.
+Requires Angular 22+. Works zoneless (and with zone.js), uses signals and standalone components, renders on the server.
+
+**Docs and live examples:** https://GITHUB_OWNER.github.io/REPO_NAME/ (the examples site, one page per feature, with the source path of each).
+The full API is described in this README and in the types shipped with the package.
 
 ## Install
 
 ```bash
 npm install @hesh/angular-flow
 ```
+
+The first release is a release candidate, published on the `next` tag until `1.0.0`:
+`npm install @hesh/angular-flow@next`.
 
 Add the stylesheet to `angular.json` (or `@import` it in your global styles):
 
@@ -540,6 +546,24 @@ Small pieces of app code that were not worth a dependency. They live in the demo
 
 All of them are shown on the demo's example pages (`npm start`): the sidebar lists every example, grouped like the
 roadmap, with a short description and the path of its source.
+
+## Compatibility
+
+| | Supported |
+|---|---|
+| Angular | `^22.0.0` (`@angular/core`, `@angular/common`) |
+| Change detection | zoneless (default in Angular 22) and zone.js: both are tested |
+| Server-side rendering | yes: the flow renders its nodes and edges on the server, listeners start in the browser |
+| Optional peers | `@dagrejs/dagre` or `elkjs`, only for `@hesh/angular-flow/layout` |
+
+See [docs/COMPATIBILITY.md](https://github.com/GITHUB_OWNER/REPO_NAME/blob/main/docs/COMPATIBILITY.md) for how it is tested and how the supported Angular range is extended.
+
+## Contributing
+
+Bug reports and pull requests are welcome at https://github.com/GITHUB_OWNER/REPO_NAME. Clone the repository, run
+`npm ci` and `npm start` for the examples site, `npm run test:coverage` for the unit tests and `npm run e2e` for the
+browser tests. Add a changeset (`npm run changeset`) to every pull request that changes behaviour. The full guide is
+[CONTRIBUTING.md](https://github.com/GITHUB_OWNER/REPO_NAME/blob/main/CONTRIBUTING.md).
 
 ## License
 

@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
@@ -65,7 +66,7 @@ export class App {
   protected readonly theme = inject(ThemeService);
   private readonly router = inject(Router);
   /** The list starts open on wide screens only: the chatbot builder needs the room. */
-  protected readonly navOpen = signal(window.innerWidth >= 1200);
+  protected readonly navOpen = signal((inject(DOCUMENT).defaultView?.innerWidth ?? 1280) >= 1200);
   protected readonly sourceBase = SOURCE_BASE_URL;
   protected readonly groups = GROUPS.map((name) => ({ name, entries: EXAMPLES.filter((e) => e.group === name) })).filter(
     (g) => g.entries.length,
