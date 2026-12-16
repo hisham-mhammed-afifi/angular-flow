@@ -244,21 +244,23 @@ and an `options` argument (`duration`, `ease`, `interpolate`) on all viewport me
 
 ---
 
-## Phase 4: Sub-flows and grouping (v0.5)
+## Phase 4: Sub-flows and grouping (v0.5) ✅ done
 
 Most of the logic already exists in `@xyflow/system` (`adoptUserNodes`, `parentLookup`, `handleExpandParent`).
-What is missing is testing and the Angular side.
+What was missing was testing and the Angular side.
+
+Done: `zIndexMode` is now an input of `<ng-flow>` (system's modes are `basic` default, `auto` = elevated sub-flows, `manual`) and is passed to `adoptUserNodes`, `updateNodeInternals` and `getElevatedEdgeZIndex`; changing it re-adopts the nodes. Dragging an `expandParent` child now applies `handleExpandParent` (like React Flow). `updateNodeInternals` no longer calls `updateAbsolutePositions`, which broke deep nesting when a parent came after its children. Specs in `phase4.spec.ts`. Demos: the "Sub-flows" page, and a reusable "Collect email" sub-dialog in the chatbot builder.
 
 | Feature | React Flow | Work | Size |
 |---|---|---|---|
-| Child nodes | `parentId`, positions relative to the parent | check that the absolute positions are rendered right and the parent z-order is kept | S |
-| `extent: 'parent'` | children cannot leave the parent | already passed to `XYDrag`; needs a test | S |
-| `expandParent` | the parent grows when a child is dragged out | apply the dimension changes returned by `updateNodeInternals` | S |
-| `changeParentNode()` | React Flow 13 utility | port it to `FlowService` | S |
-| Dynamic grouping | drop a node onto a group to make it a child | demo example using `getIntersectingNodes` | M |
-| Selection grouping | group the selected nodes into a new parent | demo example | S |
-| Order independence | parents may appear after children (React Flow 13) | already handled by system 1.0 `adoptUserNodes`; needs a test | S |
-| `zIndexMode` | `basic` / `elevated` / manual | pass it to `adoptUserNodes` and `getElevatedEdgeZIndex` | S |
+| ✅ Child nodes | `parentId`, positions relative to the parent | check that the absolute positions are rendered right and the parent z-order is kept | S |
+| ✅ `extent: 'parent'` | children cannot leave the parent | already passed to `XYDrag`; needs a test | S |
+| ✅ `expandParent` | the parent grows when a child is dragged out | apply the dimension changes returned by `updateNodeInternals` | S |
+| ✅ `changeParentNode()` | React Flow 13 utility | port it to `FlowService` | S |
+| ✅ Dynamic grouping | drop a node onto a group to make it a child | demo example using `getIntersectingNodes` | M |
+| ✅ Selection grouping | group the selected nodes into a new parent | demo example | S |
+| ✅ Order independence | parents may appear after children (React Flow 13) | already handled by system 1.0 `adoptUserNodes`; needs a test | S |
+| ✅ `zIndexMode` | `basic` / `elevated` / manual | pass it to `adoptUserNodes` and `getElevatedEdgeZIndex` | S |
 
 For chatbots, groups are useful as "sub-dialogs", e.g. a reusable "collect email" block.
 

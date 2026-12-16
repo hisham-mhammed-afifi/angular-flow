@@ -1,5 +1,5 @@
 import { signal } from '@angular/core';
-import { ConnectionLineType, ConnectionMode, SelectionMode, infiniteExtent } from '@xyflow/system';
+import { ConnectionLineType, ConnectionMode, SelectionMode, infiniteExtent, type ZIndexMode } from '@xyflow/system';
 
 import type { Edge, FlowProps, Node } from './types';
 
@@ -34,6 +34,7 @@ export function createDetachedProps(nodes: Node[] = [], edges: Edge[] = []): Flo
     nodeExtent: signal(infiniteExtent),
     translateExtent: signal(infiniteExtent),
     elevateNodesOnSelect: signal(true),
+    zIndexMode: signal<ZIndexMode>('basic'),
     elevateEdgesOnSelect: signal(false),
     multiSelectionKeyCode: signal<string | string[] | null>(['Meta', 'Control']),
     autoPanOnNodeDrag: signal(true),

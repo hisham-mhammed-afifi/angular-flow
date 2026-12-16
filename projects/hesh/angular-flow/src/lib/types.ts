@@ -4,6 +4,7 @@ import type {
   ConnectionLineType,
   ConnectionMode,
   CoordinateExtent,
+  ZIndexMode,
   EdgeBase,
   EdgeChange,
   ConnectionInProgress,
@@ -292,6 +293,7 @@ export interface FlowProps {
   nodeExtent: InputSignal<CoordinateExtent>;
   translateExtent: InputSignal<CoordinateExtent>;
   elevateNodesOnSelect: Signal<boolean>;
+  zIndexMode: Signal<ZIndexMode>;
   elevateEdgesOnSelect: Signal<boolean>;
   multiSelectionKeyCode: Signal<string | string[] | null>;
   autoPanOnNodeDrag: Signal<boolean>;

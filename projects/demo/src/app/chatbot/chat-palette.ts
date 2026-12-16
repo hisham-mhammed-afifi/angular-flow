@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { FlowService, injectNodes } from '@hesh/angular-flow';
 
+import type { Edge } from '@hesh/angular-flow';
+
 import { paletteItems, type ChatNode } from './chatbot-nodes';
 
 export const DND_TYPE = 'application/x-chatbot-node';
@@ -14,6 +16,52 @@ export function createChatNode(type: string, position: { x: number; y: number })
     type: item.type,
     position,
     data: structuredClone(item.data),
+  };
+}
+
+/** A group of nodes and the edges between them, ready to add to the flow. */
+export interface ChatBlock {
+  nodes: ChatNode[];
+  edges: Edge[];
+}
+
+/**
+ * Creates the block of a palette item. Most are a single node; the "collect email" sub-dialog is a group with three
+ * child nodes and the links between them.
+ */
+export function createChatBlock(type: string, position: { x: number; y: number }): ChatBlock | null {
+  if (type !== 'subdialog') {
+    const node = createChatNode(type, position);
+    return node ? { nodes: [node], edges: [] } : null;
+  }
+  const uid = crypto.randomUUID().slice(0, 8);
+  const group = `subdialog-${uid}`;
+  const child = (suffix: string, type: string, x: number, y: number, data: ChatNode['data']): ChatNode => ({
+    id: `${group}-${suffix}`,
+    type,
+    parentId: group,
+    extent: 'parent',
+    position: { x, y },
+    data,
+  });
+  return {
+    nodes: [
+      {
+        id: group,
+        type: 'subdialog',
+        position,
+        width: 780,
+        height: 230,
+        data: { text: '📧 Collect email' },
+      },
+      child('ask', 'message', 20, 50, { text: 'What is your email address?' }),
+      child('check', 'condition', 280, 40, { condition: 'isValidEmail(answer)' }),
+      child('thanks', 'message', 540, 50, { text: 'Thanks, we will write to you!' }),
+    ],
+    edges: [
+      { id: `e-${group}-1`, source: `${group}-ask`, target: `${group}-check` },
+      { id: `e-${group}-2`, source: `${group}-check`, sourceHandle: 'true', target: `${group}-thanks` },
+    ],
   };
 }
 
@@ -50,6 +98,12 @@ export class ChatPalette {
   readonly nodes = injectNodes();
   readonly items = paletteItems;
 
+  private addBlock({ nodes, edges }: ChatBlock): void {
+    // parents first, so they render below their children
+    this.flow.addNodes(nodes);
+    if (edges.length) this.flow.addEdges(edges);
+  }
+
   onDragStart(event: DragEvent, type: string): void {
     event.dataTransfer?.setData(DND_TYPE, type);
     if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
@@ -60,7 +114,7 @@ export class ChatPalette {
     const zoom = this.flow.getViewport().zoom;
     // the canvas fills the window between the palette (230px) and the inspector (260px)
     const center = this.flow.screenToFlowPosition({ x: 230 + (window.innerWidth - 490) / 2, y: window.innerHeight / 2 });
-    const node = createChatNode(type, { x: center.x - 110 / zoom, y: center.y - 40 / zoom });
-    if (node) this.flow.addNodes(node);
+    const block = createChatBlock(type, { x: center.x - 110 / zoom, y: center.y - 40 / zoom });
+    if (block) this.addBlock(block);
   }
 }

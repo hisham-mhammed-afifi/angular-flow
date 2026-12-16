@@ -31,6 +31,7 @@ import {
   calcAutoPan,
   getEventPosition,
   infiniteExtent,
+  type ZIndexMode,
   isInputDOMNode,
   isLeftClickPan,
   pointToRendererPoint,
@@ -248,6 +249,8 @@ export class FlowComponent implements FlowProps, OnInit {
   readonly nodeOrigin = input<NodeOrigin>([0, 0]);
   readonly nodeExtent = input<CoordinateExtent>(infiniteExtent);
   readonly elevateNodesOnSelect = input(true, { transform: booleanAttribute });
+  /** How z-indexes are computed: `basic` (selection only), `auto` (also sub-flows) or `manual`. */
+  readonly zIndexMode = input<ZIndexMode>('basic');
   /** Raise selected edges above nodes. Default `false`, like React Flow. */
   readonly elevateEdgesOnSelect = input(false, { transform: booleanAttribute });
   readonly autoPanOnNodeDrag = input(true, { transform: booleanAttribute });

@@ -13,13 +13,13 @@ import {
   getHostForElement,
   getNodesInside,
   getViewportForBounds,
+  handleExpandParent,
   infiniteExtent,
   initialConnection,
   panBy as systemPanBy,
   reconnectEdge,
   pointToRendererPoint,
   rendererPointToPoint,
-  updateAbsolutePositions,
   updateConnectionLookup,
   updateNodeInternals,
   XYHandle,
@@ -44,6 +44,7 @@ import {
   type ViewportHelperFunctionOptions,
   type Viewport,
   type XYPosition,
+  type ZIndexMode,
 } from '@xyflow/system';
 
 import { createDetachedProps } from './detached-props';
@@ -181,13 +182,19 @@ export class FlowStore {
    * Syncs the user's nodes into the internal lookup. A computed with a side effect on plain maps
    * (never on signals): it re-runs only when the nodes input or the adoption options change.
    */
+  private adoptedZIndexMode?: ZIndexMode;
   private readonly adopted = computed(() => {
     const nodes = this.props.nodes();
+    const zIndexMode = this.props.zIndexMode();
+    // unchanged nodes are reused, which would keep a z-index computed with the previous mode
+    const modeChanged = this.adoptedZIndexMode !== undefined && this.adoptedZIndexMode !== zIndexMode;
+    this.adoptedZIndexMode = zIndexMode;
     const result = adoptUserNodes(nodes, this.nodeLookup, this.parentLookup, {
       nodeOrigin: this.props.nodeOrigin(),
       nodeExtent: this.props.nodeExtent(),
       elevateNodesOnSelect: this.props.elevateNodesOnSelect(),
-      checkEquality: true,
+      zIndexMode,
+      checkEquality: !modeChanged,
     });
     return { nodes, nodesInitialized: result.nodesInitialized };
   });
@@ -250,6 +257,7 @@ export class FlowStore {
           sourceNode,
           targetNode,
           elevateOnSelect,
+          zIndexMode: this.props.zIndexMode(),
         }),
       });
     }
@@ -346,13 +354,10 @@ export class FlowStore {
       this.domNode,
       this.props.nodeOrigin(),
       this.props.nodeExtent(),
+      this.props.zIndexMode(),
     );
     if (!updatedInternals) return;
 
-    updateAbsolutePositions(this.nodeLookup, this.parentLookup, {
-      nodeOrigin: this.props.nodeOrigin(),
-      nodeExtent: this.props.nodeExtent(),
-    });
     this.internalsVersion.update((v) => v + 1);
     this.triggerNodeChanges(changes as NodeChange<Node>[]);
   }
@@ -466,8 +471,32 @@ export class FlowStore {
   /** Called by XYDrag while nodes are dragged. */
   updateNodePositions(dragItems: Map<string, NodeDragItem | InternalNode>, dragging = false): void {
     const changes: NodeChange<Node>[] = [];
+    const expandChildren: { id: string; parentId: string; rect: Rect }[] = [];
     for (const [id, dragItem] of dragItems) {
-      changes.push({ id, type: 'position', position: dragItem.position, dragging });
+      const node = this.nodeLookup.get(id);
+      const expand = !!(node?.expandParent && node.parentId);
+      // like React Flow: a child that expands its parent cannot go above/left of it, the parent grows instead
+      const position = expand
+        ? { x: Math.max(0, dragItem.position.x), y: Math.max(0, dragItem.position.y) }
+        : dragItem.position;
+      changes.push({ id, type: 'position', position, dragging });
+      if (expand && node?.parentId) {
+        const measured = (dragItem as InternalNode).measured ?? node.measured;
+        expandChildren.push({
+          id,
+          parentId: node.parentId,
+          rect: {
+            ...dragItem.internals.positionAbsolute,
+            width: measured?.width ?? 0,
+            height: measured?.height ?? 0,
+          },
+        });
+      }
+    }
+    if (expandChildren.length) {
+      changes.push(
+        ...(handleExpandParent(expandChildren, this.nodeLookup, this.parentLookup, this.props.nodeOrigin()) as NodeChange<Node>[]),
+      );
     }
     this.triggerNodeChanges(changes);
   }

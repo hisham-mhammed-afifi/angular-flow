@@ -1,6 +1,6 @@
 import { signal, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { ConnectionMode, Position } from '@xyflow/system';
+import { ConnectionMode, Position, type ZIndexMode } from '@xyflow/system';
 
 import { createDetachedProps } from '../detached-props';
 import { FlowStore } from '../flow-store';
@@ -17,6 +17,7 @@ export interface TestFlow {
     elementsSelectable: WritableSignal<boolean>;
     autoConnect: WritableSignal<boolean>;
     elevateEdgesOnSelect: WritableSignal<boolean>;
+    zIndexMode: WritableSignal<ZIndexMode>;
     defaultEdgeOptions: WritableSignal<DefaultEdgeOptions | undefined>;
     beforeDelete: WritableSignal<BeforeDelete | undefined>;
   };
@@ -59,6 +60,7 @@ export function createTestFlow(initialNodes: Node[] = [], initialEdges: Edge[] =
     elementsSelectable: signal(true),
     autoConnect: signal(true),
     elevateEdgesOnSelect: signal(false),
+    zIndexMode: signal<ZIndexMode>('basic'),
     defaultEdgeOptions: signal<DefaultEdgeOptions | undefined>(undefined),
     beforeDelete: signal<BeforeDelete | undefined>(undefined),
   };
@@ -84,6 +86,7 @@ export function createTestFlow(initialNodes: Node[] = [], initialEdges: Edge[] =
       [Infinity, Infinity],
     ]),
     elevateNodesOnSelect: signal(true),
+    zIndexMode: inputs.zIndexMode,
     elevateEdgesOnSelect: inputs.elevateEdgesOnSelect,
     connectionMode: signal(ConnectionMode.Strict),
     elementsSelectable: inputs.elementsSelectable,

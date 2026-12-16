@@ -211,6 +211,42 @@ component receives as inputs. Handles, `inject(NodeContext)` and `inject(FlowSer
 
 An entry in `[nodeTypes]` / `[edgeTypes]` with the same name wins over a template.
 
+## Sub-flows and grouping
+
+A node with a `parentId` is a child: its `position` is relative to the parent, it moves with it, and it is drawn above
+it. Parents can be nested as deep as you like and may appear anywhere in the `nodes` array, also after their children.
+
+```ts
+nodes = signal<Node[]>([
+  { id: 'child', parentId: 'group', extent: 'parent', position: { x: 20, y: 40 }, data: {} },
+  { id: 'group', type: 'group', position: { x: 0, y: 0 }, width: 300, height: 200, data: {} },
+]);
+```
+
+- `extent: 'parent'` keeps a child inside its parent, also while dragging.
+- `expandParent: true` makes the parent grow (and move) when the child is dragged or resized past its edge.
+- `flow.changeParent(id, parentId | null)` (alias `changeParentNode`) re-parents a node and keeps it in place on screen.
+
+Drop a node onto a group to make it a child:
+
+```ts
+onDragStop({ node }: NodeDragEvent) {
+  const group = this.flow.getIntersectingNodes(node).find((n) => n.type === 'group' && n.id !== node.parentId);
+  this.flow.changeParent(node.id, group?.id ?? null);
+}
+```
+
+### `zIndexMode`
+
+`<ng-flow [zIndexMode]="'basic' | 'auto' | 'manual'">` controls how stacking is calculated:
+
+- `basic` (default): selected nodes are raised, children are one above their parent.
+- `auto`: also keeps each top-level group and its children together, so a later group never ends up between an
+  earlier group and its children.
+- `manual`: nothing is added; node and edge `zIndex` are used as given.
+
+Edge z-indexes follow the mode. See the demo's "Sub-flows" page and the "Collect email" sub-dialog in the chatbot builder.
+
 ## Uncontrolled mode
 
 Without `[(nodes)]` / `[(edges)]`, pass the initial elements as `[defaultNodes]` / `[defaultEdges]`. The flow keeps
@@ -237,7 +273,7 @@ Edges created by connecting handles (`autoConnect`) are added directly and do no
 `minZoom`, `maxZoom`, `defaultViewport`, `translateExtent`, `panOnDrag`, `panOnScroll`, `zoomOnScroll`, `zoomOnPinch`,
 `zoomOnDoubleClick`, `nodesDraggable`, `nodesConnectable`, `elementsSelectable`, `snapToGrid`, `snapGrid`,
 `nodeOrigin`, `nodeExtent`, `connectionMode`, `connectionLineType`, `connectionRadius`, `isValidConnection`,
-`autoConnect`, `elevateEdgesOnSelect` (raise selected edges above nodes, default `false`), `deleteKeyCode`, `selectionKeyCode`, `multiSelectionKeyCode`, `colorMode`.
+`autoConnect`, `elevateEdgesOnSelect` (raise selected edges above nodes, default `false`), `elevateNodesOnSelect`, `zIndexMode` (`'basic'` | `'auto'` | `'manual'`, default `'basic'`), `deleteKeyCode`, `selectionKeyCode`, `multiSelectionKeyCode`, `colorMode`.
 
 **Outputs**: `nodeChanges`, `edgeChanges` (raw change lists, already applied), `connect`, `connectStart`, `connectEnd`,
 `nodeClick`, `nodeDoubleClick`, `nodeDragStart`, `nodeDrag`, `nodeDragStop`, `edgeClick`, `paneClick`,

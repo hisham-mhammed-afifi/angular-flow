@@ -157,6 +157,7 @@ export type {
   Rect,
   Dimensions,
   CoordinateExtent,
+  ZIndexMode,
   SnapGrid,
   NodeOrigin,
   HandleType,

@@ -20,7 +20,7 @@ import {
 
 import { chatNodeTypes, type ChatNode, type ChatNodeData } from './chatbot-nodes';
 import { ChatInspector } from './chat-inspector';
-import { ChatPalette, DND_TYPE, createChatNode } from './chat-palette';
+import { ChatPalette, DND_TYPE, createChatBlock } from './chat-palette';
 
 const initialNodes: ChatNode[] = [
   { id: 'start', type: 'start', position: { x: 0, y: 160 }, data: { text: 'User opens the chat' }, deletable: false },
@@ -35,6 +35,7 @@ const initialNodes: ChatNode[] = [
         { id: 'orders', label: 'Track my order' },
         { id: 'pricing', label: 'Pricing' },
         { id: 'human', label: 'Talk to a human' },
+        { id: 'signup', label: 'Newsletter' },
       ],
     },
   },
@@ -42,6 +43,11 @@ const initialNodes: ChatNode[] = [
   { id: 'orders-api', type: 'api', position: { x: 1140, y: -40 }, data: { url: 'GET /api/orders/{userId}' } },
   { id: 'pricing-msg', type: 'message', position: { x: 860, y: 230 }, data: { text: 'Our plans start at $29/month.' } },
   { id: 'agent', type: 'handoff', position: { x: 860, y: 380 }, data: { text: 'Transfer to support team' } },
+  // A reusable "collect email" sub-dialog: a group with three child blocks.
+  { id: 'collect-email', type: 'subdialog', position: { x: 860, y: 520 }, width: 780, height: 230, data: { text: '📧 Collect email' } },
+  { id: 'collect-email-ask', type: 'message', parentId: 'collect-email', extent: 'parent', position: { x: 20, y: 50 }, data: { text: 'What is your email address?' } },
+  { id: 'collect-email-check', type: 'condition', parentId: 'collect-email', extent: 'parent', position: { x: 280, y: 40 }, data: { condition: 'isValidEmail(answer)' } },
+  { id: 'collect-email-thanks', type: 'message', parentId: 'collect-email', extent: 'parent', position: { x: 540, y: 50 }, data: { text: 'Thanks, we will write to you!' } },
 ];
 
 const initialEdges: Edge[] = [
@@ -52,6 +58,9 @@ const initialEdges: Edge[] = [
   { id: 'e-vip-agent', source: 'vip', sourceHandle: 'false', target: 'agent', animated: true },
   { id: 'e-menu-pricing', source: 'menu', sourceHandle: 'pricing', target: 'pricing-msg' },
   { id: 'e-menu-agent', source: 'menu', sourceHandle: 'human', target: 'agent' },
+  { id: 'e-menu-signup', source: 'menu', sourceHandle: 'signup', target: 'collect-email' },
+  { id: 'e-ce-1', source: 'collect-email-ask', target: 'collect-email-check' },
+  { id: 'e-ce-2', source: 'collect-email-check', sourceHandle: 'true', target: 'collect-email-thanks' },
 ];
 
 const STORAGE_KEY = 'ng-flow-chatbot-saved';
@@ -84,6 +93,7 @@ const STORAGE_KEY = 'ng-flow-chatbot-saved';
         (reconnectStart)="onReconnectStart($event)"
         (reconnectEnd)="onReconnectEnd($event)"
         (connectEnd)="onConnectEnd($event)"
+        (nodeDragStop)="onNodeDragStop($event)"
         (connect)="lastEvent.set('Connected ' + describe($event))"
         (delete)="lastEvent.set('Deleted ' + $event.nodes.length + ' node(s), ' + $event.edges.length + ' edge(s)')"
         fitView
@@ -102,7 +112,7 @@ const STORAGE_KEY = 'ng-flow-chatbot-saved';
         @if (selectedNode(); as node) {
           <ng-flow-node-toolbar [nodeId]="node.id" position="top">
             <div class="node-actions">
-              @if (node.type !== 'start') {
+              @if (node.type !== 'start' && node.type !== 'subdialog') {
                 <button type="button" (click)="duplicateSelected()">Duplicate</button>
               }
               @if (node.deletable !== false) {
@@ -204,6 +214,7 @@ export class ChatbotPage {
       condition: '#f59e0b',
       api: '#06b6d4',
       handoff: '#ef4444',
+      subdialog: '#c7d2fe',
     })[node.type ?? ''] ?? '#94a3b8';
 
   describe(c: Connection): string {
@@ -219,10 +230,23 @@ export class ChatbotPage {
     event.preventDefault();
     const type = event.dataTransfer?.getData(DND_TYPE);
     if (!type) return;
-    const node = createChatNode(type, this.flow.screenToFlowPosition({ x: event.clientX, y: event.clientY }));
-    if (!node) return;
-    this.flow.addNodes(node);
-    this.lastEvent.set(`Added ${node.type} block`);
+    const block = createChatBlock(type, this.flow.screenToFlowPosition({ x: event.clientX, y: event.clientY }));
+    if (!block) return;
+    this.flow.addNodes(block.nodes);
+    if (block.edges.length) this.flow.addEdges(block.edges);
+    this.lastEvent.set(`Added ${type} block`);
+  }
+
+  /** A block dropped on a sub-dialog joins it, one dragged out of it leaves. The sub-dialog's own children stay. */
+  onNodeDragStop({ node }: { node: ChatNode }): void {
+    if (node.type === 'subdialog' || node.type === 'start' || node.extent === 'parent') return;
+    const group = this.flow
+      .getIntersectingNodes({ id: node.id })
+      .find((n) => n.type === 'subdialog' && n.id !== node.parentId);
+    const parentId = group?.id ?? null;
+    if ((node.parentId ?? null) === parentId) return;
+    this.flow.changeParent(node.id, parentId);
+    this.lastEvent.set(parentId ? 'Block moved into the sub-dialog' : 'Block moved out of the sub-dialog');
   }
 
   /** Node toolbar: copy the selected block, offset a little, and select the copy. */

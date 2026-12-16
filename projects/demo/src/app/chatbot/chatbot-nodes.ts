@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
-import { FlowService, HandleComponent, type Node } from '@hesh/angular-flow';
+import { FlowService, HandleComponent, NodeResizerComponent, type Node } from '@hesh/angular-flow';
 
 export interface ChatButton {
   id: string;
@@ -154,7 +154,29 @@ export class HandoffNodeComponent {
   readonly selected = input(false);
 }
 
+/**
+ * A reusable block of several steps, e.g. "collect email". The steps are child nodes (`parentId`) that stay inside it
+ * (`extent: 'parent'`); the whole block connects to the rest of the conversation through its own handles.
+ */
+@Component({
+  selector: 'app-subdialog-node',
+  imports: [HandleComponent, NodeResizerComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <ng-flow-node-resizer [isVisible]="selected()" [minWidth]="300" [minHeight]="140" />
+    <ng-flow-handle type="target" position="left" />
+    <div class="subdialog__title">{{ data().text || 'Sub-dialog' }}</div>
+    <ng-flow-handle type="source" position="right" />
+  `,
+  host: { class: 'chat-node chat-node--subdialog', '[class.selected]': 'selected()' },
+})
+export class SubDialogNodeComponent {
+  readonly data = input<ChatNodeData>({});
+  readonly selected = input(false);
+}
+
 export const chatNodeTypes = {
+  subdialog: SubDialogNodeComponent,
   start: StartNodeComponent,
   message: MessageNodeComponent,
   question: QuestionNodeComponent,
@@ -175,4 +197,5 @@ export const paletteItems: { type: keyof typeof chatNodeTypes; label: string; ic
   { type: 'condition', label: 'Condition', icon: '🔀', data: { condition: 'user.isVip' } },
   { type: 'api', label: 'API call', icon: '⚡', data: { url: 'GET /api/orders' } },
   { type: 'handoff', label: 'Handoff to agent', icon: '🧑‍💼', data: { text: 'Transfer to support team' } },
+  { type: 'subdialog', label: 'Collect email (sub-dialog)', icon: '📧', data: { text: '📧 Collect email' } },
 ];
