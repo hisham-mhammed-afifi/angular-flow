@@ -18,11 +18,11 @@ import {
   type ReconnectStartEvent,
 } from '@hesh/angular-flow';
 
-import { chatNodeTypes, type ChatNode, type ChatNodeData } from './chatbot-nodes';
+import { chatNodeTypes, withAriaLabel, type ChatNode, type ChatNodeData } from './chatbot-nodes';
 import { ChatInspector } from './chat-inspector';
 import { ChatPalette, DND_TYPE, createChatBlock } from './chat-palette';
 
-const initialNodes: ChatNode[] = [
+const initialNodes: ChatNode[] = ([
   { id: 'start', type: 'start', position: { x: 0, y: 160 }, data: { text: 'User opens the chat' }, deletable: false },
   { id: 'welcome', type: 'message', position: { x: 260, y: 150 }, data: { text: 'Hi! I am your assistant 🤖' } },
   {
@@ -48,7 +48,7 @@ const initialNodes: ChatNode[] = [
   { id: 'collect-email-ask', type: 'message', parentId: 'collect-email', extent: 'parent', position: { x: 20, y: 50 }, data: { text: 'What is your email address?' } },
   { id: 'collect-email-check', type: 'condition', parentId: 'collect-email', extent: 'parent', position: { x: 280, y: 40 }, data: { condition: 'isValidEmail(answer)' } },
   { id: 'collect-email-thanks', type: 'message', parentId: 'collect-email', extent: 'parent', position: { x: 540, y: 50 }, data: { text: 'Thanks, we will write to you!' } },
-];
+] as ChatNode[]).map(withAriaLabel);
 
 const initialEdges: Edge[] = [
   { id: 'e-start-welcome', source: 'start', target: 'welcome' },
@@ -129,8 +129,18 @@ const STORAGE_KEY = 'ng-flow-chatbot-saved';
     <app-chat-inspector />
 
     @if (exported()) {
-      <div class="modal" (click)="exported.set(null)">
-        <pre (click)="$event.stopPropagation()">{{ exported() }}</pre>
+      <div class="modal" (click)="closeExport()" (keydown.escape)="closeExport()">
+        <div
+          class="modal__dialog"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="export-title"
+          (click)="$event.stopPropagation()"
+        >
+          <h2 id="export-title">Exported JSON</h2>
+          <pre tabindex="0" aria-label="Exported flow">{{ exported() }}</pre>
+          <button type="button" class="modal__close" #closeButton (click)="closeExport()">Close</button>
+        </div>
       </div>
     }
   `,
@@ -254,13 +264,13 @@ export class ChatbotPage {
     const node = this.selectedNode();
     if (!node) return;
     const id = `${node.type}-${crypto.randomUUID().slice(0, 8)}`;
-    const copy: ChatNode = {
+    const copy: ChatNode = withAriaLabel({
       id,
       type: node.type,
       position: { x: node.position.x + 40, y: node.position.y + 60 },
       data: structuredClone(node.data),
       selected: true,
-    };
+    });
     this.nodes.update((nodes) => [...nodes.map((n) => ({ ...n, selected: false })), copy]);
     this.lastEvent.set('Duplicated a block');
   }
@@ -297,8 +307,20 @@ export class ChatbotPage {
       void measured;
       return rest;
     };
+    this.exportOpener = document.activeElement as HTMLElement | null;
     this.exported.set(
       JSON.stringify({ nodes: this.nodes().map(strip), edges: this.edges().map(strip) }, null, 2),
     );
+    // move the focus into the dialog once it is rendered
+    setTimeout(() => document.querySelector<HTMLElement>('.modal__close')?.focus());
+  }
+
+  private exportOpener: HTMLElement | null = null;
+
+  /** Closes the export dialog and gives the focus back to the button that opened it. */
+  closeExport(): void {
+    this.exported.set(null);
+    this.exportOpener?.focus();
+    this.exportOpener = null;
   }
 }

@@ -1,6 +1,22 @@
-import { EdgeChangeset, NodeChangeset, type EdgeChange, type NodeChange } from '@xyflow/system';
+import { EdgeChangeset, NodeChangeset, type EdgeChange, type NodeChange, type XYPosition } from '@xyflow/system';
 
 import type { Edge, Node } from './types';
+
+/** Arrow key to the direction a selected node moves in. */
+export const arrowKeyDiffs: Record<string, XYPosition> = {
+  ArrowUp: { x: 0, y: -1 },
+  ArrowDown: { x: 0, y: 1 },
+  ArrowLeft: { x: -1, y: 0 },
+  ArrowRight: { x: 1, y: 0 },
+};
+
+/** Attributes of `domAttributes` that must not override what the wrapper sets itself. */
+export function isAllowedDomAttribute(name: string): boolean {
+  const lower = name.toLowerCase();
+  return !(
+    ['id', 'style', 'class', 'role', 'aria-label', 'tabindex'].includes(lower) || lower.startsWith('on')
+  );
+}
 
 /**
  * Applies node changes to an array of nodes and returns a new array.

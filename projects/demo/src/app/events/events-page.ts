@@ -52,7 +52,7 @@ export class LimitedNodeComponent {
     .viewport { font-family: monospace; }
     .viewport button { margin-left: 6px; }
     .fired { padding: 8px 12px; border-bottom: 1px solid #e2e8f0; display: flex; flex-wrap: wrap; gap: 4px; max-height: 140px; overflow: auto; }
-    .chip { padding: 1px 6px; border-radius: 999px; background: #f1f5f9; color: #94a3b8; }
+    .chip { padding: 1px 6px; border-radius: 999px; background: #f1f5f9; color: #475569; }
     .chip.on { background: #dcfce7; color: #166534; }
     .log { flex: 1; overflow: auto; margin: 0; padding: 8px 12px; font-family: monospace; list-style: none; }
     .log li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -152,7 +152,7 @@ export class LimitedNodeComponent {
           <button type="button" (click)="viewport.set({ x: 0, y: 0, zoom: 1 })">reset</button>
         </div>
       </div>
-      <div class="fired">
+      <div class="fired" tabindex="0" role="group" aria-label="Events fired so far">
         @for (name of outputNames; track name) {
           <span class="chip" [class.on]="fired().has(name)">{{ name }}</span>
         }

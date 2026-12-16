@@ -12,6 +12,7 @@ import {
 import { XYDrag, getInternalNodesBounds, type XYDragInstance } from '@xyflow/system';
 
 import { FlowStore } from './flow-store';
+import { arrowKeyDiffs } from './utils';
 import type { Node } from './types';
 
 /**
@@ -29,6 +30,8 @@ import type { Node } from './types';
           class="xy-flow__nodesselection-rect"
           [style.width.px]="b.width"
           [style.height.px]="b.height"
+          [attr.tabindex]="store.props.disableKeyboardA11y() ? null : -1"
+          (keydown)="onKeyDown($event)"
           (contextmenu)="onContextMenu($event)"
         ></div>
       </div>
@@ -37,7 +40,7 @@ import type { Node } from './types';
   host: { style: 'display: contents' },
 })
 export class NodesSelectionComponent {
-  private readonly store = inject(FlowStore);
+  protected readonly store = inject(FlowStore);
   private readonly rect = viewChild<ElementRef<HTMLDivElement>>('rect');
   private drag: XYDragInstance | null = null;
 
@@ -65,9 +68,19 @@ export class NodesSelectionComponent {
         }
         this.drag ??= XYDrag<Node>({ getStoreItems: () => this.store.dragStoreItems() });
         this.drag.update({ domNode: element, noDragClassName: 'nodrag' });
+        if (!this.store.props.disableKeyboardA11y()) element.focus({ preventScroll: true });
       });
     });
     inject(DestroyRef).onDestroy(() => this.drag?.destroy());
+  }
+
+  protected onKeyDown(event: KeyboardEvent): void {
+    if (this.store.props.disableKeyboardA11y() || !Object.prototype.hasOwnProperty.call(arrowKeyDiffs, event.key)) return;
+    event.preventDefault();
+    const nodes = this.store.internalNodes().filter((n) => n.selected);
+    this.store.moveSelectedNodes(arrowKeyDiffs[event.key], event.shiftKey ? 4 : 1);
+    const first = nodes[0] && this.store.getInternalNode(nodes[0].id);
+    if (first) this.store.announceMove(event.key.replace('Arrow', '').toLowerCase(), first.internals.positionAbsolute);
   }
 
   protected onContextMenu(event: MouseEvent): void {

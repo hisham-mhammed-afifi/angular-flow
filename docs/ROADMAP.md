@@ -63,7 +63,7 @@ Notes on how it differs from the plan above:
 - `deleteElements` (store and `FlowService`) now emits `(edgesDelete)`, `(nodesDelete)` and `(delete)`, and runs `[beforeDelete]`.
 - `[(viewport)]` is a `model()`, so `(viewportChange)` is the matching output.
 - In a `ngFlowConnectionLine` template, SVG elements need the `svg:` prefix (`<svg:path>`).
-- Not done: arrow-key moves of the selected nodes (Phase 5), `connectionDragThreshold`.
+- Arrow-key moves of the selected nodes were done in Phase 5. Not done: `connectionDragThreshold`.
 - Demo: reconnect, delete-on-drop and add-node-on-edge-drop in the chatbot builder; an `/events` page that logs every output.
 
 ### ✅ 1.1 Edge reconnection
@@ -266,7 +266,12 @@ For chatbots, groups are useful as "sub-dialogs", e.g. a reusable "collect email
 
 ---
 
-## Phase 5: Accessibility and keyboard (v0.6)
+## Phase 5: Accessibility and keyboard (v0.6) ✅ done
+
+Done: inputs `nodesFocusable`, `edgesFocusable`, `autoPanOnNodeFocus`, `disableKeyboardA11y` and `ariaLabelConfig` (merged over `defaultAriaLabelConfig` with `mergeAriaLabelConfig`); `focusable`, `ariaRole`, `ariaLabel` and `domAttributes` per node and edge. `<ng-flow>` renders the A11yDescriptions equivalent: two hidden description elements linked with `aria-describedby`, and a visually hidden `aria-live="assertive"` region. Nodes: Enter / Space select, Escape deselects, arrow keys move the selected nodes through `FlowStore.moveSelectedNodes` (5px, Shift 4×, snap grid, `nodeExtent`, `extent: 'parent'`, `expandParent`) and announce the new position; focusing a node outside the view pans to it. Edges: Enter / Space / Escape. The selection box takes focus and moves with the arrows. Controls, MiniMap and handles are labelled from `ariaLabelConfig`. Specs in `phase5.spec.ts`. Demo: the chatbot builder works from the keyboard (palette buttons add a block, select it and focus it; labelled nodes, inspector region, export dialog with Escape and focus return); axe (`window.axe` in dev mode) reports no serious or critical issues on any demo page.
+
+Open: connecting handles from the keyboard (React Flow has none either), and `edge.ariaLabel = null` to drop the default label.
+
 
 - **React Flow**: `nodesFocusable`, `edgesFocusable`, `autoPanOnNodeFocus`, `ariaLabelConfig`, `ariaRole` and
   `domAttributes` per node, `A11yDescriptions` (a live region), arrow keys move selected nodes, Enter/Space select,

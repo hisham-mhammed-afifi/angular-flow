@@ -145,8 +145,10 @@ export {
   getConnectedEdges,
   getNodesBounds,
   getViewportForBounds,
+  defaultAriaLabelConfig,
 } from '@xyflow/system';
 export type {
+  AriaLabelConfig,
   Connection,
   NodeConnection,
   NodeChange,

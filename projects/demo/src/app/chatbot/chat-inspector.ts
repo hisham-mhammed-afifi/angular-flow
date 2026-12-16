@@ -1,14 +1,14 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { FlowService, injectNodes } from '@hesh/angular-flow';
 
-import type { ChatNodeData } from './chatbot-nodes';
+import { chatAriaLabel, type ChatNode, type ChatNodeData } from './chatbot-nodes';
 
 /** Edits the selected block. Lives outside `<ng-flow>` and talks to the flow with `FlowService`. */
 @Component({
   selector: 'app-chat-inspector',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <h2>Inspector</h2>
+    <h2 id="inspector-title">Inspector</h2>
     @if (selected(); as node) {
       <p class="hint"><b>{{ node.type }}</b> · {{ node.id }}</p>
       @for (field of fields; track field.key) {
@@ -23,7 +23,7 @@ import type { ChatNodeData } from './chatbot-nodes';
       <p class="hint">Select a single block to edit it.</p>
     }
   `,
-  host: { class: 'inspector-pane' },
+  host: { class: 'inspector-pane', role: 'region', 'aria-labelledby': 'inspector-title' },
 })
 export class ChatInspector {
   private readonly flow = inject(FlowService);
@@ -42,5 +42,7 @@ export class ChatInspector {
 
   update(id: string, key: keyof ChatNodeData, value: string): void {
     this.flow.updateNodeData(id, { [key]: value });
+    const node = this.flow.getNode(id) as ChatNode | undefined;
+    if (node) this.flow.updateNode(id, { ariaLabel: chatAriaLabel(node.type, node.data) });
   }
 }

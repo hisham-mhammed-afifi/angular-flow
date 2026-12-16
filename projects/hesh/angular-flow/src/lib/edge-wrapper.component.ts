@@ -1,8 +1,12 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
   Injector,
+  Renderer2,
   computed,
+  effect,
+  untracked,
   inject,
   input,
   reflectComponentType,
@@ -13,6 +17,7 @@ import { NgComponentOutlet, NgTemplateOutlet } from '@angular/common';
 import {
   Position,
   XYHandle,
+  elementSelectionKeys,
   errorMessages,
   getMarkerId,
   type Connection,
@@ -22,6 +27,7 @@ import {
 } from '@xyflow/system';
 
 import { EdgeContext } from './edge-context';
+import { isAllowedDomAttribute } from './utils';
 import { FlowStore, type RenderedEdge } from './flow-store';
 import type { Edge, EdgeTemplateContext, EdgeTemplateProps } from './types';
 import {
@@ -122,8 +128,11 @@ const EDGE_INPUTS = [
     '[attr.data-id]': 'edge().id',
     '[attr.data-testid]': '"rf__edge-" + edge().id',
     '[style.z-index]': 'rendered().zIndex',
-    '[attr.tabindex]': 'selectable() ? 0 : null',
-    '[attr.role]': 'selectable() ? "button" : "img"',
+    '[attr.tabindex]': 'focusable() ? 0 : null',
+    '[attr.role]': 'edge().ariaRole ?? (focusable() ? "group" : "img")',
+    '[attr.aria-roledescription]': '"edge"',
+    '[attr.aria-describedby]': 'focusable() ? store.a11yIds.edgeDesc : null',
+    '(keydown)': 'onKeyDown($event)',
     '[attr.aria-label]': 'edge().ariaLabel ?? "Edge from " + edge().source + " to " + edge().target',
     '(click)': 'onClick($event)',
     '(dblclick)': 'emitMouse(store.props.edgeDoubleClick, $event)',
@@ -174,6 +183,11 @@ export class EdgeWrapperComponent {
   readonly selectable = computed(() => {
     const edge = this.edge();
     return !!(edge.selectable || (this.store.props.elementsSelectable() && typeof edge.selectable === 'undefined'));
+  });
+
+  readonly focusable = computed(() => {
+    const edge = this.edge();
+    return !!(edge.focusable || (this.store.props.edgesFocusable() && typeof edge.focusable === 'undefined'));
   });
 
   /** Which ends of the edge can be dragged, or false. */
@@ -268,6 +282,44 @@ export class EdgeWrapperComponent {
     providers: [{ provide: EdgeContext, useFactory: () => new EdgeContext(computed(() => this.edge().id), this.edge) }],
     parent: inject(Injector),
   });
+
+  private readonly element = inject<ElementRef<SVGElement | HTMLElement>>(ElementRef).nativeElement;
+  private readonly renderer = inject(Renderer2);
+  private appliedDomAttributes = new Set<string>();
+
+  constructor() {
+    // `domAttributes` of the edge: set new ones, remove those that went away.
+    effect(() => {
+      const attributes = this.edge().domAttributes ?? {};
+      untracked(() => {
+        const next = new Set<string>();
+        for (const [name, value] of Object.entries(attributes)) {
+          if (!isAllowedDomAttribute(name)) continue;
+          if (value === null || value === undefined || value === false) continue;
+          next.add(name);
+          this.renderer.setAttribute(this.element, name, value === true ? '' : String(value));
+        }
+        for (const name of this.appliedDomAttributes) {
+          if (!next.has(name)) this.renderer.removeAttribute(this.element, name);
+        }
+        this.appliedDomAttributes = next;
+      });
+    });
+  }
+
+  protected onKeyDown(event: KeyboardEvent): void {
+    if (!this.focusable() || this.store.props.disableKeyboardA11y()) return;
+    if (!elementSelectionKeys.includes(event.key) || !this.selectable()) return;
+    if (event.target !== this.element) return;
+    event.preventDefault();
+    if (event.key === 'Escape') {
+      (this.element as HTMLElement).blur();
+      this.store.unselectEdge(this.edge().id);
+    } else {
+      this.store.nodesSelectionActive.set(false);
+      this.store.handleEdgeSelection(this.edge().id);
+    }
+  }
 
   onClick(event: MouseEvent): void {
     if (this.selectable()) {

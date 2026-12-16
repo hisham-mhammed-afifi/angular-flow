@@ -4,6 +4,9 @@ import {
   ConnectionMode,
   adoptUserNodes,
   addEdge,
+  calculateNodePosition,
+  mergeAriaLabelConfig,
+  snapPosition,
   fitViewport,
   getEdgePosition,
   getElementsToRemove,
@@ -23,6 +26,7 @@ import {
   updateConnectionLookup,
   updateNodeInternals,
   XYHandle,
+  type AriaLabelConfig,
   type Connection,
   type ConnectionLookup,
   type ConnectionState,
@@ -169,6 +173,17 @@ export class FlowStore {
   readonly connectionClickStartHandle = signal<{ nodeId: string; id: string | null; type: HandleType } | null>(null);
   /** Set to false by the lock button in `<ng-flow-controls>`. */
   readonly interactive = signal(true);
+
+  /** The aria labels and descriptions: the defaults with the `ariaLabelConfig` input merged over them. */
+  readonly ariaLabelConfig = computed<AriaLabelConfig>(() => mergeAriaLabelConfig(this.props.ariaLabelConfig()));
+  /** The text of the live region. Set after a node was moved with the keyboard. */
+  readonly ariaLiveMessage = signal('');
+  /** Ids of the description elements and the live region, unique per flow. */
+  readonly a11yIds = {
+    nodeDesc: `${this.flowId}-node-desc`,
+    edgeDesc: `${this.flowId}-edge-desc`,
+    live: `${this.flowId}-aria-live`,
+  };
 
   /** Bumped whenever the lookup maps are mutated outside of `adoptUserNodes`. */
   private readonly internalsVersion = signal(0);
@@ -501,6 +516,57 @@ export class FlowStore {
     this.triggerNodeChanges(changes);
   }
 
+  /**
+   * Moves the selected, draggable nodes by 5px (the snap grid when `snapToGrid` is on) times `factor`.
+   * Respects `nodeExtent`, `extent: 'parent'` and `expandParent`. Used by the arrow keys.
+   */
+  moveSelectedNodes(direction: XYPosition, factor: number): void {
+    if (!this.interactive()) return;
+    const props = this.props;
+    const snap = props.snapToGrid();
+    const snapGrid = props.snapGrid();
+    const nodesDraggable = props.nodesDraggable();
+    const lookup = this.getNodeLookup();
+    const updates = new Map<string, InternalNode>();
+    const dx = direction.x * (snap ? snapGrid[0] : 5) * factor;
+    const dy = direction.y * (snap ? snapGrid[1] : 5) * factor;
+
+    for (const node of lookup.values()) {
+      if (!node.selected) continue;
+      if (!(node.draggable || (nodesDraggable && typeof node.draggable === 'undefined'))) continue;
+      let nextPosition = {
+        x: node.internals.positionAbsolute.x + dx,
+        y: node.internals.positionAbsolute.y + dy,
+      };
+      if (snap) nextPosition = snapPosition(nextPosition, snapGrid);
+      const { position, positionAbsolute } = calculateNodePosition({
+        nodeId: node.id,
+        nextPosition,
+        nodeLookup: lookup,
+        nodeExtent: props.nodeExtent(),
+        nodeOrigin: props.nodeOrigin(),
+        onError: (id, message) => this.onError(id, message),
+      });
+      updates.set(node.id, {
+        ...node,
+        position,
+        internals: { ...node.internals, positionAbsolute },
+      });
+    }
+    if (updates.size) this.updateNodePositions(updates);
+  }
+
+  /** Announces a keyboard move in the live region, e.g. "Moved selected node right. New position, x: 5, y: 0". */
+  announceMove(direction: string, position: XYPosition): void {
+    this.ariaLiveMessage.set(
+      this.ariaLabelConfig()['node.a11yDescription.ariaLiveMessage']({
+        direction,
+        x: ~~position.x,
+        y: ~~position.y,
+      }),
+    );
+  }
+
   // ---------------------------------------------------------------------------------------------
   // Selection
   // ---------------------------------------------------------------------------------------------
@@ -550,19 +616,29 @@ export class FlowStore {
   }
 
   /** Click / mousedown on a node: select it, honoring multi-selection. */
-  handleNodeSelection(id: string, { toggle = false, multi }: { toggle?: boolean; multi?: boolean } = {}): void {
+  handleNodeSelection(
+    id: string,
+    { toggle = false, multi, unselect = false }: { toggle?: boolean; multi?: boolean; unselect?: boolean } = {},
+  ): void {
     if (!this.props.elementsSelectable()) return;
     const node = this.getInternalNode(id);
     if (!node || node.selectable === false) return;
     const multiSelection = multi ?? this.multiSelectionActive();
 
     if (!node.selected) {
+      if (unselect) return;
       this.nodesSelectionActive.set(false);
       this.selectNodes([id], { additive: multiSelection });
-    } else if (toggle && multiSelection) {
+    } else if (unselect || (toggle && multiSelection)) {
       this.nodesSelectionActive.set(false);
       this.triggerNodeChanges([{ id, type: 'select', selected: false }]);
     }
+  }
+
+  /** Deselects one edge, e.g. on Escape. */
+  unselectEdge(id: string): void {
+    const edge = this.props.edges().find((e) => e.id === id);
+    if (edge?.selected) this.triggerEdgeChanges([{ id, type: 'select', selected: false }]);
   }
 
   handleEdgeSelection(id: string): void {

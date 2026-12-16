@@ -1,6 +1,6 @@
 import { signal, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { ConnectionMode, Position, type ZIndexMode } from '@xyflow/system';
+import { ConnectionMode, Position, type AriaLabelConfig, type ZIndexMode } from '@xyflow/system';
 
 import { createDetachedProps } from '../detached-props';
 import { FlowStore } from '../flow-store';
@@ -20,6 +20,11 @@ export interface TestFlow {
     zIndexMode: WritableSignal<ZIndexMode>;
     defaultEdgeOptions: WritableSignal<DefaultEdgeOptions | undefined>;
     beforeDelete: WritableSignal<BeforeDelete | undefined>;
+    snapToGrid: WritableSignal<boolean>;
+    snapGrid: WritableSignal<[number, number]>;
+    nodesDraggable: WritableSignal<boolean>;
+    nodeExtent: WritableSignal<[[number, number], [number, number]]>;
+    ariaLabelConfig: WritableSignal<Partial<AriaLabelConfig> | undefined>;
   };
   emitted: {
     nodeChanges: ReturnType<typeof vi.fn>;
@@ -63,6 +68,14 @@ export function createTestFlow(initialNodes: Node[] = [], initialEdges: Edge[] =
     zIndexMode: signal<ZIndexMode>('basic'),
     defaultEdgeOptions: signal<DefaultEdgeOptions | undefined>(undefined),
     beforeDelete: signal<BeforeDelete | undefined>(undefined),
+    snapToGrid: signal(false),
+    snapGrid: signal<[number, number]>([15, 15]),
+    nodesDraggable: signal(true),
+    nodeExtent: signal<[[number, number], [number, number]]>([
+      [-Infinity, -Infinity],
+      [Infinity, Infinity],
+    ]),
+    ariaLabelConfig: signal<Partial<AriaLabelConfig> | undefined>(undefined),
   };
   const emitted = {
     nodeChanges: vi.fn(),
@@ -81,10 +94,11 @@ export function createTestFlow(initialNodes: Node[] = [], initialEdges: Edge[] =
     nodes,
     edges,
     nodeOrigin: signal<[number, number]>([0, 0]),
-    nodeExtent: signal<[[number, number], [number, number]]>([
-      [-Infinity, -Infinity],
-      [Infinity, Infinity],
-    ]),
+    nodeExtent: inputs.nodeExtent,
+    snapToGrid: inputs.snapToGrid,
+    snapGrid: inputs.snapGrid,
+    nodesDraggable: inputs.nodesDraggable,
+    ariaLabelConfig: inputs.ariaLabelConfig,
     elevateNodesOnSelect: signal(true),
     zIndexMode: inputs.zIndexMode,
     elevateEdgesOnSelect: inputs.elevateEdgesOnSelect,

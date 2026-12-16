@@ -162,7 +162,7 @@ export class ToolbarEdge {
       <ng-flow-background id="coarse" variant="lines" [gap]="100" [offset]="[50, 50]" color="#dbe3ee" patternClassName="coarse-lines" />
 
       <ng-flow-controls [fitViewOptions]="{ padding: 0.4, duration: 400 }" (fitView)="log('fit view')" (zoomIn)="log('zoom in')">
-        <ng-flow-control-button title="Reset zoom" (click)="log('custom button')">1:1</ng-flow-control-button>
+        <ng-flow-control-button title="Reset zoom" ariaLabel="1:1 reset zoom" (click)="log('custom button')">1:1</ng-flow-control-button>
       </ng-flow-controls>
 
       <ng-flow-minimap
@@ -198,10 +198,10 @@ export class ToolbarEdge {
         <div class="toolbar">
           <label><input type="checkbox" [checked]="labelsAbove()" (change)="labelsAbove.set($any($event.target).checked)" /> edge labels above nodes</label>
           <label><input type="checkbox" [checked]="multiToolbar()" (change)="multiToolbar.set($any($event.target).checked)" /> multi-node toolbar</label>
-          <select (change)="setToolbar($any($event.target).value, align())">
+          <select aria-label="Toolbar position" (change)="setToolbar($any($event.target).value, align())">
             @for (p of positions; track p) { <option [value]="p">{{ p }}</option> }
           </select>
-          <select (change)="setToolbar(position(), $any($event.target).value)">
+          <select aria-label="Toolbar alignment" (change)="setToolbar(position(), $any($event.target).value)">
             @for (a of aligns; track a) { <option [value]="a" [selected]="a === align()">{{ a }}</option> }
           </select>
         </div>

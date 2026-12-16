@@ -196,6 +196,7 @@ export class BackgroundComponent {
       [disabled]="disabled()"
       [attr.title]="title() ?? null"
       [attr.aria-label]="ariaLabel() ?? title() ?? null"
+      [attr.aria-pressed]="pressed() === undefined ? null : pressed()"
     >
       <ng-content />
     </button>
@@ -207,6 +208,8 @@ export class ControlButtonComponent {
   readonly title = input<string>();
   readonly ariaLabel = input<string>();
   readonly buttonClass = input<string>();
+  /** Makes the button a toggle: sets `aria-pressed`. */
+  readonly pressed = input<boolean>();
 }
 
 /** Zoom in / zoom out / fit view / lock buttons. Add your own with `<ng-flow-control-button>`. */
@@ -221,27 +224,27 @@ export class ControlButtonComponent {
       [class.horizontal]="orientation() === 'horizontal'"
       [class.vertical]="orientation() !== 'horizontal'"
       role="toolbar"
-      [attr.aria-label]="ariaLabel()"
+      [attr.aria-label]="ariaLabel() ?? labels()['controls.ariaLabel']"
     >
       @if (showZoom()) {
-        <ng-flow-control-button buttonClass="xy-flow__controls-zoomin" title="Zoom in" [disabled]="maxZoomReached()" (click)="onZoomIn()">
-          <svg viewBox="0 0 32 32"><path d="M32 18.133H18.133V32h-4.266V18.133H0v-4.266h13.867V0h4.266v13.867H32z" /></svg>
+        <ng-flow-control-button buttonClass="xy-flow__controls-zoomin" [title]="labels()['controls.zoomIn.ariaLabel']" [disabled]="maxZoomReached()" (click)="onZoomIn()">
+          <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M32 18.133H18.133V32h-4.266V18.133H0v-4.266h13.867V0h4.266v13.867H32z" /></svg>
         </ng-flow-control-button>
-        <ng-flow-control-button buttonClass="xy-flow__controls-zoomout" title="Zoom out" [disabled]="minZoomReached()" (click)="onZoomOut()">
-          <svg viewBox="0 0 32 5"><path d="M0 0h32v4.2H0z" /></svg>
+        <ng-flow-control-button buttonClass="xy-flow__controls-zoomout" [title]="labels()['controls.zoomOut.ariaLabel']" [disabled]="minZoomReached()" (click)="onZoomOut()">
+          <svg viewBox="0 0 32 5" aria-hidden="true"><path d="M0 0h32v4.2H0z" /></svg>
         </ng-flow-control-button>
       }
       @if (showFitView()) {
-        <ng-flow-control-button buttonClass="xy-flow__controls-fitview" title="Fit view" (click)="onFitView()">
-          <svg viewBox="0 0 32 30"><path d="M3.692 4.63c0-.53.4-.938.939-.938h5.215V0H4.708C2.13 0 0 2.054 0 4.63v5.216h3.692V4.631zM27.354 0h-5.2v3.692h5.17c.53 0 .984.4.984.939v5.215H32V4.631A4.624 4.624 0 0027.354 0zm.954 24.83c0 .532-.4.94-.939.94h-5.215v3.768h5.215c2.577 0 4.631-2.13 4.631-4.707v-5.139h-3.692v5.139zm-23.677.94c-.531 0-.939-.4-.939-.94v-5.138H0v5.139c0 2.577 2.13 4.707 4.708 4.707h5.138V25.77H4.631z" /></svg>
+        <ng-flow-control-button buttonClass="xy-flow__controls-fitview" [title]="labels()['controls.fitView.ariaLabel']" (click)="onFitView()">
+          <svg viewBox="0 0 32 30" aria-hidden="true"><path d="M3.692 4.63c0-.53.4-.938.939-.938h5.215V0H4.708C2.13 0 0 2.054 0 4.63v5.216h3.692V4.631zM27.354 0h-5.2v3.692h5.17c.53 0 .984.4.984.939v5.215H32V4.631A4.624 4.624 0 0027.354 0zm.954 24.83c0 .532-.4.94-.939.94h-5.215v3.768h5.215c2.577 0 4.631-2.13 4.631-4.707v-5.139h-3.692v5.139zm-23.677.94c-.531 0-.939-.4-.939-.94v-5.138H0v5.139c0 2.577 2.13 4.707 4.708 4.707h5.138V25.77H4.631z" /></svg>
         </ng-flow-control-button>
       }
       @if (showInteractive()) {
-        <ng-flow-control-button buttonClass="xy-flow__controls-interactive" [title]="store.interactive() ? 'Lock' : 'Unlock'" (click)="toggleInteractive()">
+        <ng-flow-control-button buttonClass="xy-flow__controls-interactive" [title]="labels()['controls.interactive.ariaLabel']" [pressed]="!store.interactive()" (click)="toggleInteractive()">
           @if (store.interactive()) {
-            <svg viewBox="0 0 32 32"><path d="M8 14V10a8 8 0 0 1 15.5-2.8l-3.7 1.5A4 4 0 0 0 12 10v4h14v16H6V14z" /></svg>
+            <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M8 14V10a8 8 0 0 1 15.5-2.8l-3.7 1.5A4 4 0 0 0 12 10v4h14v16H6V14z" /></svg>
           } @else {
-            <svg viewBox="0 0 32 32"><path d="M8 14V10a8 8 0 0 1 16 0v4h2v16H6V14zm4 0h8v-4a4 4 0 0 0-8 0z" /></svg>
+            <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M8 14V10a8 8 0 0 1 16 0v4h2v16H6V14zm4 0h8v-4a4 4 0 0 0-8 0z" /></svg>
           }
         </ng-flow-control-button>
       }
@@ -258,7 +261,8 @@ export class ControlsComponent {
   readonly showInteractive = input(true, { transform: booleanAttribute });
   /** Options of the fit view button. */
   readonly fitViewOptions = input<FitViewOptions>();
-  readonly ariaLabel = input('Flow controls');
+  /** Overrides `ariaLabelConfig['controls.ariaLabel']`. */
+  readonly ariaLabel = input<string>();
 
   readonly zoomIn = output<void>();
   readonly zoomOut = output<void>();
@@ -266,6 +270,7 @@ export class ControlsComponent {
   readonly interactiveChange = output<boolean>();
 
   protected readonly store = inject(FlowStore);
+  protected readonly labels = this.store.ariaLabelConfig;
 
   readonly minZoomReached = computed(() => this.store.transform()[2] <= this.store.props.minZoom());
   readonly maxZoomReached = computed(() => this.store.transform()[2] >= this.store.props.maxZoom());
@@ -353,13 +358,15 @@ function resolve<T>(value: NodeAttribute<T> | undefined, node: Node): T | undefi
         #svg
         class="xy-flow__minimap-svg"
         role="img"
-        [attr.aria-labelledby]="labelId"
+        [attr.aria-labelledby]="label() ? labelId : null"
         [attr.width]="width()"
         [attr.height]="height()"
         [attr.viewBox]="view().viewBox"
         (click)="onSvgClick($event)"
       >
-        <title [attr.id]="labelId">{{ ariaLabel() }}</title>
+        @if (label()) {
+          <title [attr.id]="labelId">{{ label() }}</title>
+        }
         @for (item of items(); track item.id) {
           @if (nodeTemplate(); as template) {
             <ng-container [ngTemplateOutlet]="template" [ngTemplateOutletContext]="{ $implicit: item }" />
@@ -419,7 +426,9 @@ export class MiniMapComponent {
   readonly zoomStep = input(1, { transform: numberAttribute });
   /** Space around the nodes, relative to the minimap scale. */
   readonly offsetScale = input(5, { transform: numberAttribute });
-  readonly ariaLabel = input('Mini map');
+  /** Overrides `ariaLabelConfig['minimap.ariaLabel']`. */
+  readonly ariaLabel = input<string>();
+  protected readonly label = computed(() => this.ariaLabel() ?? this.store.ariaLabelConfig()['minimap.ariaLabel']);
 
   /** The minimap was clicked. Emits the point in flow coordinates, e.g. to center the viewport there. */
   readonly minimapClick = output<MiniMapClickEvent>();

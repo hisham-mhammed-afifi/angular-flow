@@ -199,3 +199,24 @@ export const paletteItems: { type: keyof typeof chatNodeTypes; label: string; ic
   { type: 'handoff', label: 'Handoff to agent', icon: '🧑‍💼', data: { text: 'Transfer to support team' } },
   { type: 'subdialog', label: 'Collect email (sub-dialog)', icon: '📧', data: { text: '📧 Collect email' } },
 ];
+
+const nodeTypeLabels: Record<string, string> = {
+  start: 'Start',
+  message: 'Message block',
+  question: 'Question block',
+  condition: 'Condition block',
+  api: 'API call block',
+  handoff: 'Handoff block',
+  subdialog: 'Sub-dialog',
+};
+
+/** The screen reader name of a block, e.g. "Message block: Hello!". */
+export function chatAriaLabel(type: string | undefined, data: ChatNodeData): string {
+  const text = data.text ?? data.condition ?? data.url ?? '';
+  return `${nodeTypeLabels[type ?? ''] ?? 'Block'}${text ? `: ${text}` : ''}`;
+}
+
+/** Gives a block its `ariaLabel` from its type and text. */
+export function withAriaLabel<T extends ChatNode>(node: T): T {
+  return { ...node, ariaLabel: chatAriaLabel(node.type, node.data) };
+}

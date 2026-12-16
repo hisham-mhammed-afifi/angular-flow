@@ -4,6 +4,7 @@ import {
   DestroyRef,
   ElementRef,
   Injector,
+  Renderer2,
   computed,
   effect,
   inject,
@@ -13,10 +14,19 @@ import {
   type Type,
 } from '@angular/core';
 import { NgComponentOutlet, NgTemplateOutlet } from '@angular/common';
-import { Position, XYDrag, errorMessages, type XYDragInstance } from '@xyflow/system';
+import {
+  Position,
+  XYDrag,
+  elementSelectionKeys,
+  errorMessages,
+  getNodesInside,
+  isInputDOMNode,
+  type XYDragInstance,
+} from '@xyflow/system';
 
 import { FlowStore } from './flow-store';
 import { NodeContext } from './node-context';
+import { arrowKeyDiffs, isAllowedDomAttribute } from './utils';
 import type { InternalNode, Node, NodeTemplateContext, NodeTemplateProps } from './types';
 import { DefaultNodeComponent, GroupNodeComponent, InputNodeComponent, OutputNodeComponent } from './nodes/default-nodes';
 
@@ -70,9 +80,13 @@ const NODE_INPUTS = [
     '[style.width]': 'sizeStyle().width',
     '[style.height]': 'sizeStyle().height',
     '[style]': 'node().style ?? null',
-    '[attr.tabindex]': 'selectable() ? 0 : null',
-    '[attr.role]': '"group"',
+    '[attr.tabindex]': 'focusable() ? 0 : null',
+    '[attr.role]': 'node().ariaRole ?? (focusable() ? "group" : null)',
+    '[attr.aria-roledescription]': '"node"',
+    '[attr.aria-describedby]': 'store.props.disableKeyboardA11y() ? null : store.a11yIds.nodeDesc',
     '[attr.aria-label]': 'node().ariaLabel ?? null',
+    '(keydown)': 'onKeyDown($event)',
+    '(focus)': 'onFocus()',
     '(pointerdown)': 'onPointerDown($event)',
     '(click)': 'onClick($event)',
     '(dblclick)': 'onDoubleClick($event)',
@@ -122,6 +136,10 @@ export class NodeWrapperComponent {
   readonly selectable = computed(
     () =>
       !!(this.node().selectable || (this.store.props.elementsSelectable() && typeof this.node().selectable === 'undefined')),
+  );
+
+  readonly focusable = computed(
+    () => !!(this.node().focusable || (this.store.props.nodesFocusable() && typeof this.node().focusable === 'undefined')),
   );
 
   readonly connectable = computed(
@@ -218,8 +236,28 @@ export class NodeWrapperComponent {
   });
 
   private drag: XYDragInstance | null = null;
+  private readonly renderer = inject(Renderer2);
+  private appliedDomAttributes = new Set<string>();
 
   constructor() {
+    // `domAttributes` of the node: set new ones, remove those that went away.
+    effect(() => {
+      const attributes = this.node().domAttributes ?? {};
+      untracked(() => {
+        const next = new Set<string>();
+        for (const [name, value] of Object.entries(attributes)) {
+          if (!isAllowedDomAttribute(name)) continue;
+          if (value === null || value === undefined || value === false) continue;
+          next.add(name);
+          this.renderer.setAttribute(this.element, name, value === true ? '' : String(value));
+        }
+        for (const name of this.appliedDomAttributes) {
+          if (!next.has(name)) this.renderer.removeAttribute(this.element, name);
+        }
+        this.appliedDomAttributes = next;
+      });
+    });
+
     // Measure the node whenever its size changes (and once initially).
     effect((onCleanup) => {
       const id = this.node().id;
@@ -297,6 +335,50 @@ export class NodeWrapperComponent {
       this.store.handleNodeSelection(node.id, { toggle: true, multi });
     }
     this.store.props.nodeClick.emit({ event, node });
+  }
+
+  protected onKeyDown(event: KeyboardEvent): void {
+    if (!this.focusable() || this.store.props.disableKeyboardA11y() || isInputDOMNode(event)) return;
+    const store = this.store;
+    const node = this.node();
+
+    if (elementSelectionKeys.includes(event.key)) {
+      // keys pressed on something inside the node (a button, a link) are not ours
+      if (event.target !== this.element || !this.selectable()) return;
+      event.preventDefault();
+      const unselect = event.key === 'Escape';
+      store.handleNodeSelection(node.id, { unselect });
+      if (unselect) requestAnimationFrame(() => this.element.blur());
+    } else if (
+      Object.prototype.hasOwnProperty.call(arrowKeyDiffs, event.key) &&
+      node.selected &&
+      this.draggable() &&
+      store.interactive()
+    ) {
+      // keep the page from scrolling while a node moves
+      event.preventDefault();
+      store.moveSelectedNodes(arrowKeyDiffs[event.key], event.shiftKey ? 4 : 1);
+      const moved = store.getInternalNode(node.id) ?? node;
+      store.announceMove(event.key.replace('Arrow', '').toLowerCase(), moved.internals.positionAbsolute);
+    }
+  }
+
+  /** Keyboard focus on a node outside of the view pans to it. */
+  protected onFocus(): void {
+    const store = this.store;
+    if (store.props.disableKeyboardA11y() || !store.props.autoPanOnNodeFocus()) return;
+    if (!this.element.matches(':focus-visible')) return;
+    const node = this.node();
+    const transform = store.transform();
+    const visible = getNodesInside(
+      new Map([[node.id, node]]),
+      { x: 0, y: 0, width: store.width(), height: store.height() },
+      transform,
+      true,
+    );
+    if (visible.length > 0) return;
+    const { x, y } = node.internals.positionAbsolute;
+    void store.setCenter(x + (node.measured.width ?? 0) / 2, y + (node.measured.height ?? 0) / 2, { zoom: transform[2] });
   }
 
   protected emitMouse(output: { emit(value: { event: MouseEvent; node: Node }): void }, event: MouseEvent): void {

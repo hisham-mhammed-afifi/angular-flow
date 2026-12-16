@@ -273,7 +273,7 @@ Edges created by connecting handles (`autoConnect`) are added directly and do no
 `minZoom`, `maxZoom`, `defaultViewport`, `translateExtent`, `panOnDrag`, `panOnScroll`, `zoomOnScroll`, `zoomOnPinch`,
 `zoomOnDoubleClick`, `nodesDraggable`, `nodesConnectable`, `elementsSelectable`, `snapToGrid`, `snapGrid`,
 `nodeOrigin`, `nodeExtent`, `connectionMode`, `connectionLineType`, `connectionRadius`, `isValidConnection`,
-`autoConnect`, `elevateEdgesOnSelect` (raise selected edges above nodes, default `false`), `elevateNodesOnSelect`, `zIndexMode` (`'basic'` | `'auto'` | `'manual'`, default `'basic'`), `deleteKeyCode`, `selectionKeyCode`, `multiSelectionKeyCode`, `colorMode`.
+`nodesFocusable`, `edgesFocusable`, `autoPanOnNodeFocus`, `disableKeyboardA11y`, `ariaLabelConfig`, `autoConnect`, `elevateEdgesOnSelect` (raise selected edges above nodes, default `false`), `elevateNodesOnSelect`, `zIndexMode` (`'basic'` | `'auto'` | `'manual'`, default `'basic'`), `deleteKeyCode`, `selectionKeyCode`, `multiSelectionKeyCode`, `colorMode`.
 
 **Outputs**: `nodeChanges`, `edgeChanges` (raw change lists, already applied), `connect`, `connectStart`, `connectEnd`,
 `nodeClick`, `nodeDoubleClick`, `nodeDragStart`, `nodeDrag`, `nodeDragStop`, `edgeClick`, `paneClick`,
@@ -287,9 +287,60 @@ to control it, as you would with `onConnect` in React Flow.
 - **Backspace / Delete**: delete selected nodes and edges
 - **Shift + drag** on the canvas: box selection
 - **Ctrl / Cmd + click**: add to selection, or remove a selected node from it
+- **Tab**, **Enter / Space**, **Escape**, **arrow keys**: see [Accessibility](#accessibility)
 
 With several flows on one page, only the active flow reacts to keys: the last one the pointer entered or
 clicked, or the one that has focus.
+
+## Accessibility
+
+Nodes and edges can be reached with Tab and used without a mouse, like in React Flow.
+
+| Key | On a focused node | On a focused edge |
+|---|---|---|
+| Enter / Space | select it | select it |
+| Escape | deselect it | deselect it |
+| Arrow keys | move the selected nodes 5px (the snap grid step with `snapToGrid`) | |
+| Shift + arrow keys | move 4× as far | |
+| Backspace / Delete | delete the selection | delete the selection |
+
+Moves respect `nodesDraggable` / `node.draggable`, `nodeExtent`, `extent: 'parent'` and the lock button of the
+controls. Every move is announced in a visually hidden `aria-live` region ("Moved selected node right. New
+position, x: 5, y: 0"). Keys pressed in an `<input>` inside a node are left alone, and Enter / Space on a button
+inside a node reach that button.
+
+**Inputs of `<ng-flow>`**
+
+- `nodesFocusable`, `edgesFocusable` (default `true`): put nodes / edges in the tab order. A node's or edge's own
+  `focusable` overrides it.
+- `autoPanOnNodeFocus` (default `true`): focusing a node that is outside the view with the keyboard pans to it.
+- `disableKeyboardA11y` (default `false`): turns off arrow-key moves, Enter / Space / Escape and the live region.
+- `ariaLabelConfig`: replaces single labels. Keys and defaults are in `defaultAriaLabelConfig`, which is exported:
+
+```html
+<ng-flow [ariaLabelConfig]="labels" ... />
+```
+```ts
+labels: Partial<AriaLabelConfig> = {
+  'controls.zoomIn.ariaLabel': 'Vergrößern',
+  'node.a11yDescription.ariaLiveMessage': ({ direction, x, y }) => `Knoten nach ${direction}: ${x}, ${y}`,
+};
+```
+
+The labels cover node and edge descriptions, the live message, the controls (`controls.*`), the minimap
+(`minimap.ariaLabel`) and handles (`handle.ariaLabel`; `<ng-flow-handle ariaLabel="…">` overrides one).
+
+**Per node and edge**: `ariaLabel`, `ariaRole` (default `group` for focusable nodes and edges, `img` for
+edges that are not focusable), `focusable` and `domAttributes` (extra attributes such as `data-*`; `id`, `style`,
+`class`, `role`, `aria-label`, `tabindex` and `on*` are ignored). Give custom nodes an `ariaLabel`, because a
+`group` does not take its name from its content:
+
+```ts
+nodes = [{ id: '1', position: { x: 0, y: 0 }, data: { label: 'Hello' }, ariaLabel: 'Message: Hello' }];
+```
+
+Connecting handles with the keyboard is not supported (React Flow does not either). Offer another way to create
+links, for example a button in your UI that calls `addEdges`.
 
 ## Saving after drags
 

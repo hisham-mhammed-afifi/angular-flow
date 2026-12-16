@@ -33,6 +33,9 @@ import type { Edge } from './types';
     '[attr.data-nodeid]': 'nodeId()',
     '[attr.data-handlepos]': 'position()',
     '[attr.data-id]': 'dataId()',
+    'role': 'button',
+    'tabindex': '-1',
+    '[attr.aria-label]': 'ariaLabel() ?? store.ariaLabelConfig()["handle.ariaLabel"]',
     '(mousedown)': 'onPointerDown($event)',
     '(touchstart)': 'onPointerDown($event)',
     '(click)': 'onClick($event)',
@@ -53,10 +56,12 @@ export class HandleComponent {
   readonly isConnectableStart = input(true, { transform: booleanAttribute });
   /** Whether a connection can end on this handle. */
   readonly isConnectableEnd = input(true, { transform: booleanAttribute });
+  /** Overrides the label from `ariaLabelConfig['handle.ariaLabel']`. */
+  readonly ariaLabel = input<string>();
   /** Per-handle validation, called in addition to the flow's `isValidConnection`. */
   readonly isValidConnection = input<IsValidConnection<Edge> | undefined>(undefined);
 
-  private readonly store = inject(FlowStore);
+  protected readonly store = inject(FlowStore);
   private readonly node = inject(NodeContext);
   private readonly element = inject<ElementRef<HTMLDivElement>>(ElementRef).nativeElement;
 

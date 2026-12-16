@@ -1,5 +1,6 @@
 import type { InputSignal, ModelSignal, OutputEmitterRef, Signal, TemplateRef, Type } from '@angular/core';
 import type {
+  AriaLabelConfig,
   Connection,
   ConnectionLineType,
   ConnectionMode,
@@ -101,6 +102,9 @@ export interface FlowJsonObject {
 export type NodeChangesMiddleware = (changes: NodeChange<Node>[]) => NodeChange<Node>[];
 export type EdgeChangesMiddleware = (changes: EdgeChange<Edge>[]) => EdgeChange<Edge>[];
 
+/** Extra attributes set on the wrapper of a node or edge. `id`, `style`, `class`, `role`, `aria-label`, `tabindex` and `on*` handlers are ignored. */
+export type DomAttributes = Record<string, string | number | boolean | null | undefined>;
+
 /** A node in the flow. Same shape as a React Flow node. */
 export type Node<
   NodeData extends Record<string, unknown> = Record<string, unknown>,
@@ -110,6 +114,12 @@ export type Node<
   class?: string;
   /** Inline styles for the node wrapper. */
   style?: Record<string, string | number>;
+  /** Whether the node can be focused with the keyboard. Overrides `nodesFocusable`. */
+  focusable?: boolean;
+  /** The ARIA role of the node wrapper. Default `group` for focusable nodes. */
+  ariaRole?: string;
+  /** Extra attributes for the node wrapper, e.g. `{ 'data-foo': 'bar' }`. */
+  domAttributes?: DomAttributes;
 };
 
 /** Options passed to the path function of the built-in edges. */
@@ -145,6 +155,12 @@ export type Edge<
   pathOptions?: EdgePathOptions;
   /** Whether the edge ends can be dragged to other handles. Overrides `edgesReconnectable`. */
   reconnectable?: boolean | 'source' | 'target';
+  /** Whether the edge can be focused with the keyboard. Overrides `edgesFocusable`. */
+  focusable?: boolean;
+  /** The ARIA role of the edge. Default `group` for focusable edges, `img` otherwise. */
+  ariaRole?: string;
+  /** Extra attributes for the edge element. */
+  domAttributes?: DomAttributes;
 };
 
 export type InternalNode<NodeType extends Node = Node> = InternalNodeBase<NodeType>;
@@ -282,6 +298,11 @@ export interface FlowProps {
   snapToGrid: Signal<boolean>;
   snapGrid: InputSignal<SnapGrid>;
   nodesDraggable: Signal<boolean>;
+  nodesFocusable: Signal<boolean>;
+  edgesFocusable: Signal<boolean>;
+  autoPanOnNodeFocus: Signal<boolean>;
+  disableKeyboardA11y: Signal<boolean>;
+  ariaLabelConfig: Signal<Partial<AriaLabelConfig> | undefined>;
   nodesConnectable: Signal<boolean>;
   elementsSelectable: Signal<boolean>;
   connectionMode: InputSignal<ConnectionMode>;

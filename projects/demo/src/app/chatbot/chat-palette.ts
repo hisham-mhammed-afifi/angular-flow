@@ -3,7 +3,7 @@ import { FlowService, injectNodes } from '@hesh/angular-flow';
 
 import type { Edge } from '@hesh/angular-flow';
 
-import { paletteItems, type ChatNode } from './chatbot-nodes';
+import { paletteItems, withAriaLabel, type ChatNode } from './chatbot-nodes';
 
 export const DND_TYPE = 'application/x-chatbot-node';
 
@@ -11,12 +11,12 @@ export const DND_TYPE = 'application/x-chatbot-node';
 export function createChatNode(type: string, position: { x: number; y: number }): ChatNode | null {
   const item = paletteItems.find((p) => p.type === type);
   if (!item) return null;
-  return {
+  return withAriaLabel({
     id: `${type}-${crypto.randomUUID().slice(0, 8)}`,
     type: item.type,
     position,
     data: structuredClone(item.data),
-  };
+  });
 }
 
 /** A group of nodes and the edges between them, ready to add to the flow. */
@@ -36,24 +36,25 @@ export function createChatBlock(type: string, position: { x: number; y: number }
   }
   const uid = crypto.randomUUID().slice(0, 8);
   const group = `subdialog-${uid}`;
-  const child = (suffix: string, type: string, x: number, y: number, data: ChatNode['data']): ChatNode => ({
-    id: `${group}-${suffix}`,
-    type,
-    parentId: group,
-    extent: 'parent',
-    position: { x, y },
-    data,
-  });
+  const child = (suffix: string, type: string, x: number, y: number, data: ChatNode['data']): ChatNode =>
+    withAriaLabel({
+      id: `${group}-${suffix}`,
+      type,
+      parentId: group,
+      extent: 'parent',
+      position: { x, y },
+      data,
+    });
   return {
     nodes: [
-      {
+      withAriaLabel({
         id: group,
         type: 'subdialog',
         position,
         width: 780,
         height: 230,
         data: { text: '📧 Collect email' },
-      },
+      }),
       child('ask', 'message', 20, 50, { text: 'What is your email address?' }),
       child('check', 'condition', 280, 40, { condition: 'isValidEmail(answer)' }),
       child('thanks', 'message', 540, 50, { text: 'Thanks, we will write to you!' }),
@@ -74,11 +75,20 @@ export function createChatBlock(type: string, position: { x: number; y: number }
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <h2>Chatbot builder</h2>
-    <p class="hint">Drag a block onto the canvas, or click it to add it in the middle.</p>
+    <p class="hint">
+      Drag a block onto the canvas, or press it to add it in the middle. With the keyboard: Tab to a block and press
+      Enter, then use the arrow keys (Shift = 4x) to move it.
+    </p>
     @for (item of items; track item.type) {
-      <div class="palette__item" draggable="true" (dragstart)="onDragStart($event, item.type)" (click)="add(item.type)">
-        <span>{{ item.icon }}</span> {{ item.label }}
-      </div>
+      <button
+        type="button"
+        class="palette__item"
+        draggable="true"
+        (dragstart)="onDragStart($event, item.type)"
+        (click)="add(item.type)"
+      >
+        <span aria-hidden="true">{{ item.icon }}</span> {{ item.label }}
+      </button>
     }
     <p class="hint palette__count">{{ nodes().length }} blocks on the canvas</p>
     <div class="hint">
@@ -91,7 +101,7 @@ export function createChatBlock(type: string, position: { x: number; y: number }
       <p><b>Delete:</b> select, then Backspace / Delete.</p>
     </div>
   `,
-  host: { class: 'palette' },
+  host: { class: 'palette', role: 'region', 'aria-label': 'Block palette' },
 })
 export class ChatPalette {
   private readonly flow = inject(FlowService);
@@ -109,12 +119,25 @@ export class ChatPalette {
     if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
   }
 
+  /** Focuses the node as soon as it is rendered (the next few frames). */
+  private focusNode(id: string, tries = 30): void {
+    const element = document.querySelector<HTMLElement>(`.xy-flow__node[data-id="${id}"]`);
+    // a node is hidden until it was measured, and hidden elements cannot take the focus
+    element?.focus();
+    if (document.activeElement !== element && tries > 0) requestAnimationFrame(() => this.focusNode(id, tries - 1));
+  }
+
   /** Adds a block in the middle of what the canvas shows. */
   add(type: string): void {
     const zoom = this.flow.getViewport().zoom;
     // the canvas fills the window between the palette (230px) and the inspector (260px)
     const center = this.flow.screenToFlowPosition({ x: 230 + (window.innerWidth - 490) / 2, y: window.innerHeight / 2 });
     const block = createChatBlock(type, { x: center.x - 110 / zoom, y: center.y - 40 / zoom });
-    if (block) this.addBlock(block);
+    if (!block) return;
+    this.addBlock(block);
+    // select the new block and move the keyboard focus onto it, so the inspector and the arrow keys work at once
+    const id = block.nodes[0].id;
+    this.flow.setNodes((nodes) => nodes.map((n) => ({ ...n, selected: n.id === id })));
+    this.focusNode(id);
   }
 }

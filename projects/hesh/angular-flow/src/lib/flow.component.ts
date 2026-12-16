@@ -32,6 +32,7 @@ import {
   getEventPosition,
   infiniteExtent,
   type ZIndexMode,
+  type AriaLabelConfig,
   isInputDOMNode,
   isLeftClickPan,
   pointToRendererPoint,
@@ -177,6 +178,20 @@ import type {
       </div>
     </div>
     <ng-flow-marker-definitions />
+    <div [id]="store.a11yIds.nodeDesc" style="display: none">
+      {{ disableKeyboardA11y() ? labels()['node.a11yDescription.keyboardDisabled'] : labels()['node.a11yDescription.default'] }}
+    </div>
+    <div [id]="store.a11yIds.edgeDesc" style="display: none">{{ labels()['edge.a11yDescription.default'] }}</div>
+    @if (!disableKeyboardA11y()) {
+      <div
+        [id]="store.a11yIds.live"
+        aria-live="assertive"
+        aria-atomic="true"
+        style="position: absolute; width: 1px; height: 1px; margin: -1px; border: 0; padding: 0; overflow: hidden; clip: rect(0px, 0px, 0px, 0px); clip-path: inset(100%)"
+      >
+        {{ store.ariaLiveMessage() }}
+      </div>
+    }
     <ng-content />
   `,
   host: {
@@ -232,6 +247,16 @@ export class FlowComponent implements FlowProps, OnInit {
 
   // --- interaction -----------------------------------------------------------------------------
   readonly nodesDraggable = input(true, { transform: booleanAttribute });
+  /** Nodes can be focused with Tab. A node's `focusable` overrides this. */
+  readonly nodesFocusable = input(true, { transform: booleanAttribute });
+  /** Edges can be focused with Tab. An edge's `focusable` overrides this. */
+  readonly edgesFocusable = input(true, { transform: booleanAttribute });
+  /** Pan the viewport to a node that gets keyboard focus while it is outside the view. */
+  readonly autoPanOnNodeFocus = input(true, { transform: booleanAttribute });
+  /** Turns off the arrow-key moves, Enter / Space / Escape selection and the live region. */
+  readonly disableKeyboardA11y = input(false, { transform: booleanAttribute });
+  /** Replaces single labels and descriptions, e.g. `{ 'controls.zoomIn.ariaLabel': 'Vergrößern' }`. */
+  readonly ariaLabelConfig = input<Partial<AriaLabelConfig>>();
   /** Draw a selection box by dragging on the pane, without holding the selection key. Needs `panOnDrag` without the left button. */
   readonly selectionOnDrag = input(false, { transform: booleanAttribute });
   /** `full`: only nodes completely inside the box are selected. `partial`: nodes touched by the box too. */
@@ -375,6 +400,8 @@ export class FlowComponent implements FlowProps, OnInit {
   /** A connection was dropped on the pane: the click that follows is not a pane click. */
   private connectionEndedOnPane = false;
   private fitViewDone = false;
+
+  protected readonly labels = this.store.ariaLabelConfig;
 
   protected readonly viewportTransform = computed(() => {
     const [x, y, zoom] = this.store.transform();

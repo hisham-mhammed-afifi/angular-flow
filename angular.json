@@ -76,6 +76,9 @@
             "styles": [
               "projects/hesh/angular-flow/src/lib/styles/style.css",
               "projects/demo/src/styles.css"
+            ],
+            "allowedCommonJsDependencies": [
+              "axe-core"
             ]
           },
           "configurations": {
