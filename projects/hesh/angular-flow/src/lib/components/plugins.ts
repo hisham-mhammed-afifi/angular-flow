@@ -369,7 +369,10 @@ function resolve<T>(value: NodeAttribute<T> | undefined, node: Node): T | undefi
         }
         @for (item of items(); track item.id) {
           @if (nodeTemplate(); as template) {
-            <ng-container [ngTemplateOutlet]="template" [ngTemplateOutletContext]="{ $implicit: item }" />
+            <!-- a template cannot bind the click of the shape it draws, so the wrapper reports it like the default rect does -->
+            <g (click)="onNodeClick($event, item.node)">
+              <ng-container [ngTemplateOutlet]="template" [ngTemplateOutletContext]="{ $implicit: item }" />
+            </g>
           } @else {
             <rect
               class="xy-flow__minimap-node"

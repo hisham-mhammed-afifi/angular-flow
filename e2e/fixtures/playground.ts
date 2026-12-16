@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import type { Edge, Node } from '@hesh/angular-flow';
 
 // Types only: the page itself lives in the demo and is not importable from here without Angular.
@@ -38,3 +39,16 @@ export const twoNodes = (): { nodes: Node[]; edges: Edge[] } => ({
   nodes: [node('a', 0, 0), node('b', 300, 120)],
   edges: [],
 });
+
+interface E2eWindow {
+  __e2e: { flow: { getNodes(): { id: string; position: { x: number; y: number }; [k: string]: unknown }[]; getEdges(): { id: string; source: string; target: string }[] }; events: { name: string; detail: unknown }[] };
+}
+
+/** The events the playground recorded, in order. */
+export const playgroundEvents = (page: Page) => page.evaluate(() => (window as unknown as E2eWindow).__e2e.events);
+
+/** The nodes of the playground flow, read from its `FlowService`. */
+export const playgroundNodes = (page: Page) => page.evaluate(() => (window as unknown as E2eWindow).__e2e.flow.getNodes());
+
+/** The edges of the playground flow, read from its `FlowService`. */
+export const playgroundEdges = (page: Page) => page.evaluate(() => (window as unknown as E2eWindow).__e2e.flow.getEdges());

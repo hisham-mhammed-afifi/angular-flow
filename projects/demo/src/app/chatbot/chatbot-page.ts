@@ -229,7 +229,8 @@ export class ChatbotPage {
 
   /** "Add node on edge drop": a new link that ends on the empty canvas creates a message block there. */
   onConnectEnd({ event, connectionState }: ConnectEndEvent): void {
-    if (this.reconnecting() || connectionState.isValid || !connectionState.fromHandle) return;
+    // only a drop on the empty canvas adds a block: a drop on a handle that refused the link must not
+    if (this.reconnecting() || connectionState.isValid || connectionState.toHandle || !connectionState.fromHandle) return;
     if (connectionState.fromHandle.type !== 'source') return;
     const point = 'changedTouches' in event ? event.changedTouches[0] : event;
     const position = this.flow.screenToFlowPosition({ x: point.clientX, y: point.clientY });

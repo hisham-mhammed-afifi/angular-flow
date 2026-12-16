@@ -199,12 +199,14 @@ export class SubFlowsPage {
   onDragStop({ node }: NodeDragEvent): void {
     this.dragging = false;
     this.dropTarget = null;
-    this.nodes.update((nodes) => nodes.map((n) => (n.class === 'drop-target' ? { ...n, class: '' } : n)));
     // a node with `extent: 'parent'` cannot leave its group
-    if (node.extent === 'parent' || node.expandParent) return;
-    const group = this.groupAt(node);
+    const group = node.extent === 'parent' || node.expandParent ? null : this.groupAt(node);
     const parentId = group?.id ?? null;
-    if ((node.parentId ?? null) === parentId) return;
+    const moves = !(node.extent === 'parent' || node.expandParent) && (node.parentId ?? null) !== parentId;
+    // `changeParent` works on the flow's own copy of the nodes (which still holds the highlight):
+    // clear the highlight there, not on the signal, or the move would bring it back
+    this.flow.setNodes((nodes) => nodes.map((n) => (n.class === 'drop-target' ? { ...n, class: '' } : n)));
+    if (!moves) return;
     this.flow.changeParent(node.id, parentId);
     this.message.set(parentId ? `${node.id} moved into ${parentId}` : `${node.id} moved out of its group`);
   }

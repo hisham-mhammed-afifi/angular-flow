@@ -498,8 +498,8 @@ The viewport is read from the DOM by default, which is the same in all builds. O
 |---|---|---|---|
 | **0. Foundation** ✅ done | fixtures (`FlowPage`, guard, ids, axe), `serve-dist.mjs`, config projects and tags, move and refactor the 16 tests onto the fixtures, demo `data-testid`s, CI build artifact and sharding, `e2e/README.md` | 0 (16 refactored) | 2 days |
 | **1. Breadth** ✅ done | SM1–3 (29 + 3), A1–A3 (29 + 4), SSR1–2, Z1 tagging | about 70 (mostly parameterized) | 1.5 days |
-| **2. Core interaction** | the E2E playground route; canvas C*, nodes N*, connect H*, edges E*, selection and delete S* | about 50 | 3.5 days |
-| **3. Components and plugins** | resizer and toolbars (N7–N11), plugins P*, sub-flows G*, viewport portal | about 25 | 2 days |
+| **2. Core interaction** ✅ done | the E2E playground route; canvas C*, nodes N*, connect H*, edges E*, selection and delete S* | about 50 | 3.5 days |
+| **3. Components and plugins** ✅ done | resizer and toolbars (N7–N11), plugins P*, sub-flows G*, viewport portal | about 25 | 2 days |
 | **4. Keyboard, a11y, theming** | K4–K12, T1–T5, two-flows | about 20 | 1.5 days |
 | **5. Showcase and recipes** | chatbot B*, X*, R*, layout L*, history U*, examples §2.14 | about 35 | 3 days |
 | **6. Matrix** | the firefox, webkit and mobile projects, touch M1–M6, fixing or `fixme`-ing engine differences, `e2e-nightly.yml` | about 10, plus the existing suite on 3 more engines | 2–3 days (plus any library bugs found) |
@@ -512,7 +512,7 @@ Batches 0 and 1 give the largest gain for the least work, because every route ge
 
 ## Implementation status
 
-Batches 0 and 1 are implemented (the first two rows of the table above). The playground route (§3.3 item 1) was added with them, with three small tests of its own; the scenarios that use it (C*, N*, H*, E*, S*) are batch 2.
+Batches 0–3 are implemented. The playground route (§3.3 item 1) came with batches 0–1; batches 2 and 3 use it for the C*, N*, H*, E* and S* scenarios. Batches 2–3 add 86 tests (181 in total on `chromium`; flake gate `--repeat-each=5` passes, 825 runs).
 
 **Deviations from this plan:**
 - **Projects are named `chromium`, `chromium-zone` and `ssr`** (§4 names), not `zoneless` / `zone`. Firefox, WebKit, mobile, `visual` and `perf` are not enabled yet (batch 6/7).
@@ -524,6 +524,19 @@ Batches 0 and 1 are implemented (the first two rows of the table above). The pla
 - **The `stress` axe test uses `test.slow()`**: axe on 1000 nodes takes about 25 s.
 - **`@parity` is set with the `tag` option**, not in the title.
 - **CI:** the `build` job also builds the SSR demo and uploads `demo-dist`; `e2e` is a matrix (`chromium` 2 shards, `chromium-zone`, `ssr`) that downloads it with `E2E_DIST=1`; `e2e-report` merges the blob reports. The Playwright browser cache, the `e2e-visual` job and `e2e-nightly.yml` belong to later batches. Not run remotely.
+
+**Batches 2–3: deviations and findings**
+- **H9 connects source → source**, not target → target. In loose mode `@xyflow/system` resolves a null handle id to the first of `[...source, ...target]`, so a drag from an unnamed target handle starts at the source (upstream behaviour).
+- **N7 asserts the minimum as bounded by the children** (`extent: 'parent'` children stop a group from shrinking); the 100×40 minimum is covered by G10 on a childless group (120×80 there, `GroupBox` minimum).
+- **P4 is split.** The empty-area minimap click is checked on the components page; a node click through the custom minimap template is covered by a unit spec (`minimap-node-click.spec.ts`), not e2e, because the page's `last-event` text batches both events. No playground input was added for it.
+- **P2 re-fits the view after unlocking.** While locked, a drag on a handle or node pans the viewport (a node isn't draggable then and has no `nopan`), which pushed node 3 out of view. Matches React Flow; not treated as a bug.
+- **New helpers:** `FlowPage.edgePoint`/`clickEdge`, `settle()` (two frames), `emptyPoint()` (hit-tested free pane point, the default start of `panBy`); `playgroundEvents/Nodes/Edges` in `fixtures/playground.ts`.
+- **G8 (chatbot) and G9 (copy-paste)** use the `/chatbot` and `/interaction/copy-paste` routes. G10 was added (childless group minimum).
+- **Library bugs found and fixed, each with a unit spec:**
+  1. Node click at a fractional pointer position (zoomed / high-DPI) counted as a drag, so the node wasn't selected: the click slop was `> 1`, now `CLICK_SLOP = 2` (`node-click.spec.ts`).
+  2. A custom `ngFlowMiniMapNode` template never fired `(nodeClick)`: the template branch now has the click handler (`minimap-node-click.spec.ts`).
+- **Demo fixes:** chatbot `onConnectEnd` no longer adds a block when the drop landed on a handle that refused the connection; sub-flows `onDragStop` cleared the `drop-target` highlight on the signal while `changeParent` wrote the flow's stale copy back, so the highlight stayed after a drop (now cleared via `flow.setNodes` before `changeParent`).
+- **No `fixme`s.**
 
 ## Verification (of the suite, once implemented)
 

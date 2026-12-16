@@ -60,6 +60,9 @@ const NODE_INPUTS = [
   'dragHandle',
 ] as const;
 
+/** How far (px) a click may differ from its pointerdown and still count as a click: `pointerdown` is fractional, `click` is rounded. */
+const CLICK_SLOP = 2;
+
 @Component({
   selector: 'ng-flow-node-wrapper',
   imports: [NgComponentOutlet, NgTemplateOutlet],
@@ -356,7 +359,9 @@ export class NodeWrapperComponent {
     // Draggable nodes are selected by XYDrag once the pointer moved. A click without movement never
     // starts a drag, so select (or, with Ctrl/Cmd, toggle) here, like React Flow's handleNodeClick.
     const start = this.pointerDownPos;
-    const moved = !!start && Math.hypot(event.clientX - start.x, event.clientY - start.y) > 1;
+    // `pointerdown` reports fractional coordinates (zoomed pages, high-DPI screens) but `click` reports rounded ones, so a
+    // click without movement can still differ by up to ~1.4px. A real drag is told apart by XYDrag's own threshold.
+    const moved = !!start && Math.hypot(event.clientX - start.x, event.clientY - start.y) > CLICK_SLOP;
     this.pointerDownPos = null;
     if (this.selectable() && (!draggable || !moved)) {
       const keys = this.store.props.multiSelectionKeyCode();

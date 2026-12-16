@@ -82,6 +82,11 @@ export class FlowPage {
     );
   }
 
+  /** Two animation frames: lets a just-changed input reach the pan/zoom and drag instances before the next pointer action. */
+  async settle(): Promise<void> {
+    await this.page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+  }
+
   // ---- locators ----
 
   node(id: string): Locator {
@@ -130,6 +135,21 @@ export class FlowPage {
   async center(target: Locator): Promise<Point> {
     const b = await box(target);
     return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+  }
+
+  /** A point along an edge's path, in screen coordinates (`t` is the fraction of its length; 0.5 is the middle). */
+  async edgePoint(id: string, t = 0.5): Promise<Point> {
+    return this.edgePath(id).evaluate((path: SVGPathElement, fraction: number) => {
+      const at = path.getPointAtLength(path.getTotalLength() * fraction);
+      const p = new DOMPoint(at.x, at.y).matrixTransform(path.getScreenCTM()!);
+      return { x: p.x, y: p.y };
+    }, t);
+  }
+
+  /** A real click on an edge, at a point of its path (`t` as in `edgePoint`; move it away from a label if needed). */
+  async clickEdge(id: string, t = 0.5): Promise<void> {
+    const p = await this.edgePoint(id, t);
+    await this.page.mouse.click(p.x, p.y);
   }
 
   async flowToScreen(p: Point): Promise<Point> {
@@ -207,10 +227,26 @@ export class FlowPage {
     };
   }
 
-  /** Pans by dragging an empty part of the pane. `from` defaults to a point near the pane's top-left corner. */
-  async panBy(dx: number, dy: number, from?: Point): Promise<void> {
+  /** A point of the pane that nothing covers (no node, panel or control), found by hit-testing a grid; the one nearest the pane's centre. */
+  async emptyPoint(): Promise<Point> {
     const b = await box(this.pane);
-    const start = from ?? { x: b.x + 20, y: b.y + b.height - 20 };
+    const p = await this.pane.evaluate((pane, { x0, y0, w, h }) => {
+      const hits: { x: number; y: number; d: number }[] = [];
+      for (let y = y0 + 50; y < y0 + h - 50; y += 40) {
+        for (let x = x0 + 50; x < x0 + w - 50; x += 40) {
+          if (document.elementFromPoint(x, y) === pane) hits.push({ x, y, d: Math.hypot(x - (x0 + w / 2), y - (y0 + h / 2)) });
+        }
+      }
+      hits.sort((a, c) => a.d - c.d);
+      return hits[0] ?? null;
+    }, { x0: b.x, y0: b.y, w: b.width, h: b.height });
+    if (!p) throw new Error('no empty point on the pane');
+    return { x: p.x, y: p.y };
+  }
+
+  /** Pans by dragging an empty part of the pane. `from` defaults to `emptyPoint()`. */
+  async panBy(dx: number, dy: number, from?: Point): Promise<void> {
+    const start = from ?? (await this.emptyPoint());
     await this.drag(start, { x: start.x + dx, y: start.y + dy });
   }
 
