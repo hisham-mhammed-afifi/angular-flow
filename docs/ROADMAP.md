@@ -318,25 +318,53 @@ Target: 1,000 nodes drag at 60 fps on a mid-range laptop. React Flow 13 states s
 
 ---
 
-## Phase 8: Examples and utilities (v0.9)
+## Phase 8: Examples and utilities (v0.9) ✅ done
 
-Port the reactflow.dev examples to the demo app. It becomes the docs site. The ones most useful for a
-**chatbot builder** come first (★).
+The demo app is now the examples site: a sidebar grouped like the table below, one lazy route per example, a short
+description and the path of the source file above each. The registry is `projects/demo/src/app/examples/registry.ts`.
+Examples that an existing demo page already shows are links to it (marked "↗" in the sidebar), not copies. The ones most
+useful for a **chatbot builder** come first (★).
 
 | Group | Examples |
 |---|---|
-| Nodes | ★ add node on edge drop, ★ delete middle node (reconnects the neighbours), ★ update node, connection limit, drag handle, easy connect, proximity connect, intersections, shapes, node position animation, rotatable node |
-| Edges | ★ edge label renderer (buttons on edges), ★ reconnect edge, custom edges, animating edges, floating edges, simple floating edges, edge intersection, temporary edges, editable edge, markers, multi connection line |
-| Interaction | ★ validation, ★ prevent cycles, ★ save and restore, ★ undo/redo, ★ copy/paste, ★ context menu, computing flows, contextual zoom, connection events, helper lines, touch device |
-| Grouping | sub-flows, dynamic grouping, selection grouping |
-| Layout | ★ dagre auto-layout, elkjs (incl. multiple handles), horizontal, expand/collapse, force layout, node collisions |
-| Misc | download image (`html-to-image`), whiteboard (lasso, rectangle, eraser, freehand) |
+| Nodes | ✅ ★ delete middle node, ✅ ★ update node, ✅ ★ add node on edge drop (chatbot builder), ✅ connection limit (Events page), ✅ drag handle, ✅ intersections |
+| Edges | ✅ ★ edge label renderer (delete button), ✅ ★ reconnect edge (chatbot builder), ✅ custom edges (Components page), ✅ animating edges, ✅ floating edges, ✅ markers |
+| Interaction | ✅ ★ validation (chatbot builder), ✅ ★ prevent cycles, ✅ ★ save and restore (chatbot builder), ✅ ★ undo/redo, ✅ ★ copy/paste, ✅ ★ context menu, ✅ computing flows, ✅ contextual zoom, ✅ connection events (Events page), ✅ helper lines, ✅ touch device |
+| Grouping | ✅ sub-flows, dynamic grouping, selection grouping (all on the Sub-flows page) |
+| Layout | ✅ ★ dagre auto-layout (also covers "horizontal"), ✅ elkjs with multiple handles, ✅ expand/collapse |
+| Misc | ✅ download image (`html-to-image`) |
 
-Reusable pieces that come out of these examples become small, optional add-ons. They stay out of the core package,
-like in React Flow:
-- `@hesh/angular-flow/layout`: `autoLayout(nodes, edges, { engine: 'dagre' | 'elk', direction })`.
-- An undo/redo helper: `withHistory(flow)`, built on `nodeChanges` / `edgeChanges`.
-- Copy/paste and helper lines as documented recipes.
+**Skipped** (the reactflow.dev examples that were not ported, and why):
+- easy connect, simple floating edges: variants of floating edges, which has its own example.
+- proximity connect: medium effort and not useful in a chatbot editor.
+- shapes, rotatable node: a lot of custom-node work that shows no new library API.
+- edge intersection, temporary edges, multi connection line, editable edge: niche; the editable edge is big.
+- force layout (needs `d3-force`), node collisions: not needed for chatbot-style flows; add them with the layout engines later.
+- whiteboard (lasso, rectangle, eraser, freehand): large and mostly app code.
+
+Add-ons. They stay out of the core package like in React Flow; the core has no dependency on dagre or ELK:
+- ✅ `@hesh/angular-flow/layout`: `autoLayout(nodes, edges, { engine: 'dagre' | 'elk', direction })`. `@dagrejs/dagre` and `elkjs` are
+  optional peer dependencies, loaded lazily through `registerLayoutEngine`.
+- ✅ `@hesh/angular-flow/history`: `withHistory(flow)`, built on the `nodes` / `edges` signals.
+- ✅ Recipes (demo code, documented in the README): copy/paste, context menu, helper lines, delete middle node.
+- ✅ Chatbot builder: undo/redo (Ctrl+Z, Ctrl+Y), copy/paste, node, selection and pane context menus, dagre auto-layout, and
+  joining the neighbours of a deleted block.
+
+Notes on how it differs from the plan above:
+- **Engine loading.** `autoLayout` does not contain `import('@dagrejs/dagre')` itself: an app bundler would fail on a missing
+  optional package. The app registers a loader (`registerLayoutEngine('dagre', () => import('@dagrejs/dagre'))`), so only
+  the engines you installed are bundled, each in a lazy chunk. A per-call `load` option exists too.
+- **`withHistory` is its own entry point** (`/history`, not in the core), built on the signals instead of the raw `nodeChanges` /
+  `edgeChanges` outputs. It compares states, so a drag, a resize, deleting a node with its edges, or the `(delete)` +
+  join-neighbours pair are one step each, and selection or measuring never are. `FlowService.ready` (new) tells it when
+  `<ng-flow>` has taken over the elements, so the initial binding is not an undo step.
+- **Entry points** come from the `exports` field of the library's `package.json` (the `@angular/build:library` builder does
+  not read `ng-package.json`): `./layout` and `./history`.
+- **Fix found on the way:** `(paneContextMenu)` also fired for right-clicks that bubbled up from a node or an edge. It now fires
+  only for the empty pane, like React Flow.
+- The "delete middle node" helper stays demo code (`bridgeDeletedNodes`, with specs in `shared/recipes.spec.ts`): what is right
+  depends on the app (a question node with several outputs cannot be joined).
+- `SOURCE_BASE_URL` in the registry is empty until the repository is public; the header then shows the file path as text.
 
 ---
 

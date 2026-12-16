@@ -39,6 +39,8 @@ export class FlowService {
   readonly viewport = this.store.viewport;
   /** The connection the user is currently dragging, if any. */
   readonly connection = this.store.connection.asReadonly();
+  /** True once the `<ng-flow>` is rendered and has taken over the nodes and edges. `withHistory` waits for it. */
+  readonly ready = computed(() => this.store.panZoomReady());
   /** True once all nodes were measured. */
   readonly nodesInitialized = this.store.nodesInitialized;
 

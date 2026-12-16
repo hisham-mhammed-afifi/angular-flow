@@ -5,10 +5,23 @@ app-root { display: flex; flex-direction: column; height: 100vh; }
 
 .topbar { display: flex; align-items: center; gap: 24px; padding: 0 16px; height: 48px; border-bottom: 1px solid #e2e8f0; background: #fff; }
 .topbar__logo { font-weight: 700; }
-.topbar nav { display: flex; gap: 4px; }
-.topbar a { padding: 6px 12px; border-radius: 6px; color: #475569; text-decoration: none; font-size: 14px; }
-.topbar a.active { background: #eef2ff; color: #4338ca; }
-.content { flex: 1; min-height: 0; }
+.topbar__menu { font: inherit; border: 1px solid #cbd5e1; background: transparent; color: inherit; border-radius: 6px; padding: 2px 8px; cursor: pointer; margin-right: -12px; }
+.topbar__sub { color: #64748b; font-size: 14px; }
+.shell { flex: 1; min-height: 0; display: flex; }
+.sidebar { width: 232px; flex: none; overflow: auto; padding: 8px 8px 24px; border-right: 1px solid #e2e8f0; background: #f8fafc; }
+.sidebar ul { list-style: none; margin: 0; padding: 0; }
+.sidebar__group { margin: 14px 8px 4px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #64748b; }
+.sidebar a { display: block; padding: 4px 8px; border-radius: 6px; color: #334155; text-decoration: none; font-size: 13px; }
+.sidebar a:hover { background: #eef2ff; }
+.sidebar a.active { background: #eef2ff; color: #4338ca; font-weight: 600; }
+.sidebar a.alias { color: #64748b; }
+.sidebar a small { color: #94a3b8; font-size: 11px; }
+.content { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.example-body { flex: 1; min-height: 0; }
+.example-header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 6px 16px; border-bottom: 1px solid #e2e8f0; font-size: 13px; background: #fff; }
+.example-header__text { color: #64748b; }
+.example-header__source { margin-left: auto; font-size: 12px; color: #64748b; }
+.example-header code { background: #f1f5f9; padding: 1px 5px; border-radius: 4px; }
 
 /* ---- chatbot page ---- */
 .chatbot-page { display: flex; height: 100%; }
@@ -122,8 +135,12 @@ app-root { display: flex; flex-direction: column; height: 100vh; }
 /* ---- dark demo chrome (`html.demo-dark`, set by ThemeService) ---- */
 html.demo-dark, html.demo-dark body { background: #0f1115; color: #e5e7eb; }
 html.demo-dark .topbar, html.demo-dark .theming__bar { background: #14161b; border-color: #2a2d35; }
-html.demo-dark .topbar a { color: #9ca3af; }
-html.demo-dark .topbar a.active { background: #272a4a; color: #c7d2fe; }
+html.demo-dark .sidebar, html.demo-dark .example-header { background: #14161b; border-color: #2a2d35; }
+html.demo-dark .sidebar a { color: #9ca3af; }
+html.demo-dark .sidebar a:hover, html.demo-dark .sidebar a.active { background: #272a4a; color: #c7d2fe; }
+html.demo-dark .example-header__text, html.demo-dark .example-header__source, html.demo-dark .topbar__menu { font: inherit; border: 1px solid #cbd5e1; background: transparent; color: inherit; border-radius: 6px; padding: 2px 8px; cursor: pointer; margin-right: -12px; }
+.topbar__sub { color: #9ca3af; }
+html.demo-dark .example-header code { background: #0f1115; }
 html.demo-dark .segmented { border-color: #3a3e48; }
 html.demo-dark .palette, html.demo-dark .inspector-pane { background: #14161b; border-color: #2a2d35; }
 html.demo-dark .palette__item, html.demo-dark .toolbar, html.demo-dark .inspector, html.demo-dark .node-actions,
@@ -141,3 +158,33 @@ html.demo-dark .chat-node--subdialog { background: rgba(99, 102, 241, .12); }
 html.demo-dark .sub-flows__panel { background: #1b1d23 !important; border-color: #3a3e48 !important; color: #e5e7eb; }
 html.demo-dark .sub-flows__message { color: #c7d2fe !important; }
 html.demo-dark .group-box__label { color: #9ca3af !important; }
+
+/* ---- examples ---- */
+.ex-page { display: block; height: 100%; position: relative; }
+.update-node label { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+.update-node input:not([type]) { font: inherit; font-size: 12px; padding: 3px 6px; border: 1px solid #cbd5e1; border-radius: 6px; width: 120px; }
+.xy-flow__node.overlap { background: #fecaca; border-color: #ef4444; color: #7f1d1d; }
+.edge-button { width: 20px; height: 20px; border-radius: 50%; border: 1px solid #cbd5e1; background: #fff; color: #1e293b; font-size: 14px; line-height: 1; cursor: pointer; padding: 0; }
+.edge-button:hover { background: #ef4444; color: #fff; border-color: #ef4444; }
+.calc-node { display: block; padding: 10px 12px; min-width: 120px; background: #fff; color: #1e293b; border: 1px solid #94a3b8; border-radius: 8px; font-size: 12px; }
+.calc-node input { display: block; width: 90px; margin-top: 4px; font: inherit; padding: 3px 6px; border: 1px solid #cbd5e1; border-radius: 6px; }
+.calc-node--sum { background: #ecfdf5; border-color: #10b981; }
+.calc-node--sum strong { font-size: 22px; }
+.helper-line { position: absolute; pointer-events: none; z-index: 5; }
+.helper-line--v { top: -20000px; height: 40000px; border-left: 1px dashed #f97316; }
+.helper-line--h { left: -20000px; width: 40000px; border-top: 1px dashed #f97316; }
+.touch-flow .xy-flow__handle { width: 22px; height: 22px; }
+.touch-flow .xy-flow__handle.source { right: -11px; }
+.touch-flow .xy-flow__handle.target { left: -11px; }
+.ctx-menu { position: fixed; z-index: 200; min-width: 160px; padding: 4px; display: flex; flex-direction: column; background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.18); }
+.ctx-menu button { font: inherit; font-size: 13px; text-align: left; padding: 6px 10px; border: 0; border-radius: 5px; background: none; color: #1e293b; cursor: pointer; }
+.ctx-menu button:hover:not(:disabled), .ctx-menu button:focus-visible { background: #eef2ff; outline: none; }
+.ctx-menu button.danger { color: #b91c1c; }
+.ctx-menu button:disabled { opacity: .45; cursor: default; }
+html.demo-dark .ctx-menu { background: #1b1d23; border-color: #3a3e48; }
+html.demo-dark .ctx-menu button { color: #e5e7eb; }
+html.demo-dark .ctx-menu button:hover:not(:disabled), html.demo-dark .ctx-menu button:focus-visible { background: #272a4a; }
+html.demo-dark .calc-node, html.demo-dark .edge-button { background: #1b1d23; border-color: #3a3e48; color: #e5e7eb; }
+html.demo-dark .calc-node--sum { background: #0f2a1a; border-color: #166534; }
+html.demo-dark .calc-node input { background: #0f1115; border-color: #3a3e48; color: #e5e7eb; }
+html.demo-dark .update-node input:not([type]) { background: #0f1115; border-color: #3a3e48; color: #e5e7eb; }

@@ -443,6 +443,104 @@ The stylesheet uses the same CSS variables as React Flow (`--xy-node-background-
 `--xy-handle-background-color`, ...). The demo's **Theming** page shows a light/dark/system switcher, `xy-theme.css`,
 Tailwind-style utility classes and a "turbo flow" look.
 
+## Add-ons
+
+Optional pieces with their own entry points. They are not part of the core bundle and the core package never depends on
+their libraries.
+
+### Auto-layout: `@hesh/angular-flow/layout`
+
+Arranges nodes with [dagre](https://www.npmjs.com/package/@dagrejs/dagre) or [ELK](https://www.npmjs.com/package/elkjs).
+Both are **optional peer dependencies**: install the one you use.
+
+```bash
+npm install @dagrejs/dagre     # and/or: npm install elkjs
+```
+
+Tell the add-on how to load an engine once, at startup. You write the `import()`, so your bundler only sees the engine
+you installed and puts it in its own lazy chunk (it is downloaded the first time `autoLayout` runs):
+
+```ts
+import { registerLayoutEngine } from '@hesh/angular-flow/layout';
+
+registerLayoutEngine('dagre', () => import('@dagrejs/dagre'));
+registerLayoutEngine('elk', () => import('elkjs/lib/elk.bundled.js'));
+```
+
+```ts
+import { autoLayout } from '@hesh/angular-flow/layout';
+
+async arrange() {
+  const nodes = await autoLayout(this.flow.getNodes(), this.flow.getEdges(), { engine: 'dagre', direction: 'LR' });
+  this.flow.setNodes(nodes);
+  this.flow.fitView({ duration: 300 });
+}
+```
+
+`autoLayout(nodes, edges, options)` returns new nodes with new positions; edges are not changed.
+
+| Option | |
+|---|---|
+| `engine` | `'dagre'` or `'elk'` |
+| `direction` | `'TB'` (default), `'BT'`, `'LR'`, `'RL'` |
+| `nodeSpacing`, `layerSpacing` | space within a rank (50) and between ranks (80) |
+| `defaultSize` | size of a node that has no `measured` size and no `width` / `height` (150 × 50) |
+| `setHandlePositions` | also set `sourcePosition` / `targetPosition` to match the direction (default `true`) |
+| `ports` | ELK only: one port per handle id used by edges, in the order of `node.handles` (or of the edges), so an edge leaves the node at its own handle and they do not cross |
+| `elkOptions` | ELK only: extra layout options |
+| `load` | load the engine for this call instead of the registered loader |
+
+Only top-level nodes are laid out. Children keep their position inside their parent, and an edge to a child counts as
+an edge to its group. Hidden nodes are left alone. Measure first: call it once `injectNodesInitialized()` is `true`,
+or pass `defaultSize`. See the demo's "Dagre auto-layout", "ELK, multiple handles" and "Expand / collapse" examples and
+the chatbot builder's **Auto-layout** button.
+
+### Undo and redo: `@hesh/angular-flow/history`
+
+```ts
+import { withHistory } from '@hesh/angular-flow/history';
+
+@Component({ hostDirectives: [FlowProviderDirective], ... })
+class Editor {
+  readonly history = withHistory(inject(FlowService), { keyboard: true, debounce: 300 });
+}
+```
+
+```html
+<button (click)="history.undo()" [disabled]="!history.canUndo()">Undo</button>
+<button (click)="history.redo()" [disabled]="!history.canRedo()">Redo</button>
+```
+
+Every settled change to the nodes or edges is one step: adding, deleting, editing data, connecting, a whole drag or
+resize. Selecting and measuring are not steps. Call it in an injection context inside `<ng-flow>` or an `ngFlowProvider`
+(or pass `injector`). The source can be anything with `nodes`, `edges`, `setNodes` and `setEdges` (and an optional
+`ready` signal), so it also works with plain signals.
+
+| | |
+|---|---|
+| `undo()`, `redo()`, `canUndo()`, `canRedo()`, `clear()` | |
+| `transaction(fn)` | everything `fn` changes is one step |
+| `pause()`, `resume()` | stop recording; the changes made meanwhile become one step on `resume()` |
+| `maxSize` | steps to remember (100) |
+| `debounce` | milliseconds: changes that follow each other that closely become one step (typing in an inspector) |
+| `keyboard` | Ctrl/Cmd+Z undoes, Ctrl+Y or Ctrl/Cmd+Shift+Z redoes, except while typing in a field |
+
+With several flows on one page, `keyboard: true` listens on the whole document: enable it on one editor only.
+
+## Recipes
+
+Small pieces of app code that were not worth a dependency. They live in the demo; copy the file and adjust it.
+
+| Recipe | Where | What it does |
+|---|---|---|
+| Copy, cut, paste | `projects/demo/src/app/shared/clipboard.ts` | `createFlowClipboard(flow)` copies the selected nodes (a selected group takes its children) and the edges between them, and pastes them with new ids, offset or at a given position (`paste(at)`). A child whose parent was not copied becomes a top-level node where it was. `bindClipboardKeys` adds Ctrl/Cmd+C, X and V. |
+| Context menu | `projects/demo/src/app/shared/context-menu.ts` | A small accessible menu. Open it from `(nodeContextMenu)`, `(edgeContextMenu)`, `(selectionContextMenu)` or `(paneContextMenu)` (the pane event fires only for the empty canvas) with the event's `clientX` / `clientY`. |
+| Helper lines | `projects/demo/src/app/shared/helper-lines.ts` | A `[nodeChangesMiddleware]` that snaps the dragged node to the edges and centers of the others, plus a `<ng-flow-viewport-portal>` that draws the lines. The change that ends a drag carries the raw pointer position, so keep the last snapped one (`SnapState`). |
+| Delete middle node | `projects/demo/src/app/shared/reconnect-around.ts` | `bridgeDeletedNodes(nodes, edges, remainingEdges)` from the `(delete)` event returns the edges that join the neighbours of the deleted nodes, keeping the handles. |
+
+All of them are shown on the demo's example pages (`npm start`): the sidebar lists every example, grouped like the
+roadmap, with a short description and the path of its source.
+
 ## License
 
 MIT. Includes styles adapted from `@xyflow/system` (MIT, © webkid GmbH).

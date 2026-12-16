@@ -704,6 +704,8 @@ export class FlowComponent implements FlowProps, OnInit {
       event.preventDefault();
       return;
     }
+    // like React Flow: only a right-click on the empty pane, not one that bubbled up from a node or an edge
+    if (event.target !== this.pane().nativeElement) return;
     this.paneContextMenu.emit(event);
   }
 

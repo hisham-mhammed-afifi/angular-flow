@@ -12,12 +12,20 @@ import {
   type Connection,
   type DefaultEdgeOptions,
   type ConnectEndEvent,
+  type DeleteEvent,
   type Edge,
   type IsValidConnection,
+  type NodeMouseEvent,
   type ReconnectEndEvent,
   type ReconnectStartEvent,
+  type SelectionContextMenuEvent,
 } from '@hesh/angular-flow';
+import { withHistory } from '@hesh/angular-flow/history';
+import { autoLayout } from '@hesh/angular-flow/layout';
 
+import { bindClipboardKeys, createFlowClipboard } from '../shared/clipboard';
+import { ContextMenu, type ContextMenuState } from '../shared/context-menu';
+import { bridgeDeletedNodes } from '../shared/reconnect-around';
 import { ThemeService } from '../theme.service';
 
 import { chatNodeTypes, withAriaLabel, type ChatNode, type ChatNodeData } from './chatbot-nodes';
@@ -78,6 +86,7 @@ const STORAGE_KEY = 'ng-flow-chatbot-saved';
     NodeToolbarComponent,
     ChatPalette,
     ChatInspector,
+    ContextMenu,
   ],
   // The provider makes `FlowService` available to the palette and the inspector, which sit outside <ng-flow>.
   hostDirectives: [FlowProviderDirective],
@@ -96,8 +105,13 @@ const STORAGE_KEY = 'ng-flow-chatbot-saved';
         (reconnectEnd)="onReconnectEnd($event)"
         (connectEnd)="onConnectEnd($event)"
         (nodeDragStop)="onNodeDragStop($event)"
+        (nodeContextMenu)="onNodeContextMenu($event)"
+        (selectionContextMenu)="onSelectionContextMenu($event)"
+        (paneContextMenu)="onPaneContextMenu($event)"
+        (paneClick)="menu.set(null)"
+        (moveStart)="menu.set(null)"
         (connect)="lastEvent.set('Connected ' + describe($event))"
-        (delete)="lastEvent.set('Deleted ' + $event.nodes.length + ' node(s), ' + $event.edges.length + ' edge(s)')"
+        (delete)="onDelete($event)"
         fitView
       >
         <ng-flow-background variant="dots" [gap]="18" />
@@ -106,6 +120,9 @@ const STORAGE_KEY = 'ng-flow-chatbot-saved';
         <ng-flow-panel position="top-right">
           <div class="toolbar">
             <span class="toolbar__stats">{{ nodes().length }} blocks · {{ edges().length }} links</span>
+            <button type="button" (click)="history.undo()" [disabled]="!history.canUndo()" title="Undo (Ctrl+Z)">↶ Undo</button>
+            <button type="button" (click)="history.redo()" [disabled]="!history.canRedo()" title="Redo (Ctrl+Y)">↷ Redo</button>
+            <button type="button" (click)="autoLayout()" title="Arrange the blocks with dagre">Auto-layout</button>
             <button type="button" (click)="save()">Save</button>
             <button type="button" (click)="restore()" [disabled]="!hasSaved()">Restore</button>
             <button type="button" (click)="exportJson()">Export JSON</button>
@@ -128,6 +145,7 @@ const STORAGE_KEY = 'ng-flow-chatbot-saved';
       @if (lastEvent()) {
         <div class="event-log">{{ lastEvent() }}</div>
       }
+      <app-context-menu [menu]="menu()" (closed)="menu.set(null)" />
     </main>
     <app-chat-inspector />
 
@@ -152,6 +170,19 @@ const STORAGE_KEY = 'ng-flow-chatbot-saved';
 export class ChatbotPage {
   protected readonly theme = inject(ThemeService);
   private readonly flow = inject(FlowService);
+  /** Undo and redo (Ctrl+Z, Ctrl+Y): every settled change is a step, a whole drag is one. */
+  readonly history = withHistory(this.flow, { keyboard: true, debounce: 300 });
+  /** Copy and paste (Ctrl+C, Ctrl+X, Ctrl+V). The start block is unique, so it cannot be copied. */
+  readonly clipboard = createFlowClipboard(this.flow, {
+    canCopy: (node) => node.type !== 'start',
+    onPaste: ({ nodes }) => this.lastEvent.set(nodes.length === 1 ? 'Pasted a block' : `Pasted ${nodes.length} blocks`),
+  });
+  readonly menu = signal<ContextMenuState | null>(null);
+
+  constructor() {
+    bindClipboardKeys(this.clipboard);
+  }
+
   readonly hasSaved = signal(typeof localStorage !== 'undefined' && !!localStorage.getItem(STORAGE_KEY));
 
   readonly nodes = signal<ChatNode[]>(initialNodes);
@@ -263,26 +294,89 @@ export class ChatbotPage {
     this.lastEvent.set(parentId ? 'Block moved into the sub-dialog' : 'Block moved out of the sub-dialog');
   }
 
-  /** Node toolbar: copy the selected block, offset a little, and select the copy. */
+  /** Node toolbar: copy the selected block (with its children, for a sub-dialog) and paste the copy next to it. */
   duplicateSelected(): void {
-    const node = this.selectedNode();
-    if (!node) return;
-    const id = `${node.type}-${crypto.randomUUID().slice(0, 8)}`;
-    const copy: ChatNode = withAriaLabel({
-      id,
-      type: node.type,
-      position: { x: node.position.x + 40, y: node.position.y + 60 },
-      data: structuredClone(node.data),
-      selected: true,
-    });
-    this.nodes.update((nodes) => [...nodes.map((n) => ({ ...n, selected: false })), copy]);
-    this.lastEvent.set('Duplicated a block');
+    this.clipboard.duplicate();
   }
 
   /** Node toolbar: delete the selected block and its links. */
   deleteSelected(): void {
     const node = this.selectedNode();
     if (node) void this.flow.deleteElements({ nodes: [{ id: node.id }] });
+  }
+
+  /** "Delete middle node": the blocks around a deleted block are linked, so the conversation stays connected. */
+  onDelete({ nodes, edges }: DeleteEvent): void {
+    const bridges = bridgeDeletedNodes(nodes, edges, this.flow.getEdges(), (e) => ({
+      ...this.defaultEdgeOptions,
+      ...e,
+      id: `e-${e.source}-${e.sourceHandle ?? 'out'}-${e.target}`,
+    }));
+    if (bridges.length) this.flow.addEdges(bridges);
+    this.lastEvent.set(
+      `Deleted ${nodes.length} block(s), ${edges.length} link(s)` + (bridges.length ? `, joined ${bridges.length} link(s)` : ''),
+    );
+  }
+
+  /** Arranges the top-level blocks left to right with dagre. The blocks inside a sub-dialog stay where they are in it. */
+  async autoLayout(): Promise<void> {
+    const nodes = await autoLayout(this.flow.getNodes() as ChatNode[], this.flow.getEdges(), {
+      engine: 'dagre',
+      direction: 'LR',
+      nodeSpacing: 40,
+      layerSpacing: 90,
+      defaultSize: { width: 220, height: 100 },
+    });
+    this.flow.setNodes(nodes);
+    this.lastEvent.set('Arranged the blocks');
+    setTimeout(() => void this.flow.fitView({ duration: 300 }), 50);
+  }
+
+  onNodeContextMenu({ event, node }: NodeMouseEvent): void {
+    event.preventDefault();
+    if (!node.selected) this.flow.setNodes((ns) => ns.map((n) => ({ ...n, selected: n.id === node.id })));
+    const items = [
+      { label: 'Duplicate', disabled: node.type === 'start', action: () => this.clipboard.duplicate() },
+      { label: 'Copy', disabled: node.type === 'start', action: () => this.clipboard.copy() },
+      { label: 'Delete', danger: true, disabled: node.deletable === false, action: () => void this.flow.deleteElements({ nodes: [{ id: node.id }] }) },
+    ];
+    this.menu.set({ x: event.clientX, y: event.clientY, items });
+  }
+
+  onSelectionContextMenu({ event }: SelectionContextMenuEvent): void {
+    event.preventDefault();
+    this.menu.set({
+      x: event.clientX,
+      y: event.clientY,
+      items: [
+        { label: 'Copy', action: () => this.clipboard.copy() },
+        { label: 'Cut', action: () => void this.clipboard.cut() },
+        { label: 'Delete', danger: true, action: () => void this.flow.deleteElements({ nodes: this.flow.getNodes().filter((n) => n.selected && n.deletable !== false) }) },
+      ],
+    });
+  }
+
+  onPaneContextMenu(event: MouseEvent): void {
+    event.preventDefault();
+    const at = this.flow.screenToFlowPosition({ x: event.clientX, y: event.clientY });
+    this.menu.set({
+      x: event.clientX,
+      y: event.clientY,
+      items: [
+        { label: 'Paste here', disabled: !this.clipboard.hasData(), action: () => this.clipboard.paste(at) },
+        { label: 'Add message here', action: () => this.addBlock('message', at) },
+        { label: 'Add question here', action: () => this.addBlock('question', at) },
+        { label: 'Auto-layout', action: () => void this.autoLayout() },
+      ],
+    });
+  }
+
+  private addBlock(type: string, at: { x: number; y: number }): void {
+    const block = createChatBlock(type, at);
+    if (!block) return;
+    this.flow.addNodes(block.nodes);
+    if (block.edges.length) this.flow.addEdges(block.edges);
+    this.lastEvent.set(`Added ${type} block`);
   }
 
   /** Saves nodes, edges and viewport with `FlowService.toObject()`. */

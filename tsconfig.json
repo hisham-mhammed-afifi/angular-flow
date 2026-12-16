@@ -4,7 +4,9 @@
   "compileOnSave": false,
   "compilerOptions": {
     "paths": {
-      "@hesh/angular-flow": ["./projects/hesh/angular-flow/src/public-api.ts"]
+      "@hesh/angular-flow": ["./projects/hesh/angular-flow/src/public-api.ts"],
+      "@hesh/angular-flow/layout": ["./projects/hesh/angular-flow/layout/index.ts"],
+      "@hesh/angular-flow/history": ["./projects/hesh/angular-flow/history/index.ts"]
     },
     "noImplicitOverride": true,
     "noPropertyAccessFromIndexSignature": true,
