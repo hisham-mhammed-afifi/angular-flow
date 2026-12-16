@@ -141,7 +141,7 @@ import type {
       >
         <div class="xy-flow__viewport xyflow__viewport xy-flow__container" [style.transform]="viewportTransform()">
           <div class="xy-flow__edges">
-            @for (rendered of store.renderedEdges(); track rendered.edge.id) {
+            @for (rendered of store.visibleEdges(); track rendered.edge.id) {
               <ng-flow-edge-wrapper [rendered]="rendered" />
             }
           </div>
@@ -152,7 +152,7 @@ import type {
           </div>
           <ng-flow-connection-line />
           <div class="xy-flow__nodes">
-            @for (node of store.internalNodes(); track node.id) {
+            @for (node of store.visibleNodes(); track node.id) {
               <ng-flow-node-wrapper [node]="node" />
             }
           </div>
@@ -279,6 +279,11 @@ export class FlowComponent implements FlowProps, OnInit {
   readonly zIndexMode = input<ZIndexMode>('basic');
   /** Raise selected edges above nodes. Default `false`, like React Flow. */
   readonly elevateEdgesOnSelect = input(false, { transform: booleanAttribute });
+  /**
+   * Render only the nodes and edges that are in the viewport. Speeds up flows with many nodes. Nodes that are not
+   * rendered cannot be reached with Tab. Default `false`.
+   */
+  readonly onlyRenderVisibleElements = input(false, { transform: booleanAttribute });
   readonly autoPanOnNodeDrag = input(true, { transform: booleanAttribute });
   readonly autoPanOnConnect = input(true, { transform: booleanAttribute });
   /** Keys that delete selected elements. Set to `null` to disable. */

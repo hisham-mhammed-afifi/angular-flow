@@ -26,6 +26,7 @@ import {
 
 import { FlowStore } from './flow-store';
 import { NodeContext } from './node-context';
+import { applyHostState, styleEntries, type HostState } from './host-state';
 import { arrowKeyDiffs, isAllowedDomAttribute } from './utils';
 import type { InternalNode, Node, NodeTemplateContext, NodeTemplateProps } from './types';
 import { DefaultNodeComponent, GroupNodeComponent, InputNodeComponent, OutputNodeComponent } from './nodes/default-nodes';
@@ -71,22 +72,11 @@ const NODE_INPUTS = [
     }
   `,
   host: {
-    '[class]': 'classes()',
-    '[attr.data-id]': 'node().id',
-    '[attr.data-testid]': '"rf__node-" + node().id',
-    '[style.transform]': 'transform()',
-    '[style.z-index]': 'node().internals.z',
-    '[style.visibility]': 'measured() ? "visible" : "hidden"',
-    '[style.width]': 'sizeStyle().width',
-    '[style.height]': 'sizeStyle().height',
-    '[style]': 'node().style ?? null',
-    '[attr.tabindex]': 'focusable() ? 0 : null',
-    '[attr.role]': 'node().ariaRole ?? (focusable() ? "group" : null)',
-    '[attr.aria-roledescription]': '"node"',
-    '[attr.aria-describedby]': 'store.props.disableKeyboardA11y() ? null : store.a11yIds.nodeDesc',
-    '[attr.aria-label]': 'node().ariaLabel ?? null',
+    // class, attributes and styles are applied by `hostState`, see host-state.ts
     '(keydown)': 'onKeyDown($event)',
     '(focus)': 'onFocus()',
+    '(focusin)': 'store.focusedNodeId.set(node().id)',
+    '(focusout)': 'onFocusOut()',
     '(pointerdown)': 'onPointerDown($event)',
     '(click)': 'onClick($event)',
     '(dblclick)': 'onDoubleClick($event)',
@@ -182,6 +172,34 @@ export class NodeWrapperComponent {
       .join(' ');
   });
 
+  /** Everything on the host element. Applied by an effect, so wrappers of unchanged nodes do no work. */
+  private readonly hostState = computed<HostState>(() => {
+    const node = this.node();
+    const size = this.sizeStyle();
+    const focusable = this.focusable();
+    const styles: Record<string, string | null> = {
+      transform: this.transform(),
+      'z-index': String(node.internals.z),
+      visibility: this.measured() ? 'visible' : 'hidden',
+      width: size.width,
+      height: size.height,
+      ...styleEntries(node.style),
+    };
+    return {
+      className: this.classes(),
+      attrs: {
+        'data-id': node.id,
+        'data-testid': 'rf__node-' + node.id,
+        tabindex: focusable ? '0' : null,
+        role: node.ariaRole ?? (focusable ? 'group' : null),
+        'aria-roledescription': 'node',
+        'aria-describedby': this.store.props.disableKeyboardA11y() ? null : this.store.a11yIds.nodeDesc,
+        'aria-label': node.ariaLabel ?? null,
+      },
+      styles,
+    };
+  });
+
   /** All props of the node, passed as inputs to components and as the context of templates. */
   readonly nodeProps = computed<NodeTemplateProps>(() => {
     const node = this.node();
@@ -240,6 +258,15 @@ export class NodeWrapperComponent {
   private appliedDomAttributes = new Set<string>();
 
   constructor() {
+    let appliedHostState: HostState | null = null;
+    effect(() => {
+      const next = this.hostState();
+      untracked(() => {
+        applyHostState(this.renderer, this.element, appliedHostState, next);
+        appliedHostState = next;
+      });
+    });
+
     // `domAttributes` of the node: set new ones, remove those that went away.
     effect(() => {
       const attributes = this.node().domAttributes ?? {};
@@ -266,9 +293,15 @@ export class NodeWrapperComponent {
     });
 
     // Re-measure when the node's type changes (a different component may render other handles).
+    // The first measurement comes with `observeNode`, so only a change of type measures again.
+    let firstTypeRun = true;
     effect(() => {
       this.component();
       this.template();
+      if (firstTypeRun) {
+        firstTypeRun = false;
+        return;
+      }
       const id = untracked(() => this.node().id);
       this.store.requestNodeUpdate(id);
     });
@@ -361,6 +394,10 @@ export class NodeWrapperComponent {
       const moved = store.getInternalNode(node.id) ?? node;
       store.announceMove(event.key.replace('Arrow', '').toLowerCase(), moved.internals.positionAbsolute);
     }
+  }
+
+  protected onFocusOut(): void {
+    if (this.store.focusedNodeId() === this.node().id) this.store.focusedNodeId.set(null);
   }
 
   /** Keyboard focus on a node outside of the view pans to it. */

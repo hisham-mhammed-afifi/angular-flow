@@ -316,6 +316,7 @@ export interface FlowProps {
   elevateNodesOnSelect: Signal<boolean>;
   zIndexMode: Signal<ZIndexMode>;
   elevateEdgesOnSelect: Signal<boolean>;
+  onlyRenderVisibleElements: Signal<boolean>;
   multiSelectionKeyCode: Signal<string | string[] | null>;
   autoPanOnNodeDrag: Signal<boolean>;
   autoPanOnConnect: Signal<boolean>;

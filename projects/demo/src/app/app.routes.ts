@@ -8,6 +8,7 @@ export const routes: Routes = [
   { path: 'events', loadComponent: () => import('./events/events-page').then((m) => m.EventsPage) },
   { path: 'hooks', loadComponent: () => import('./hooks/hooks-page').then((m) => m.HooksPage) },
   { path: 'sub-flows', loadComponent: () => import('./sub-flows/sub-flows-page').then((m) => m.SubFlowsPage) },
+  { path: 'stress', loadComponent: () => import('./stress/stress-page').then((m) => m.StressPage) },
   { path: 'theming', loadComponent: () => import('./theming/theming-page').then((m) => m.ThemingPage) },
   { path: 'two-flows', loadComponent: () => import('./two-flows/two-flows-page').then((m) => m.TwoFlowsPage) },
 ];

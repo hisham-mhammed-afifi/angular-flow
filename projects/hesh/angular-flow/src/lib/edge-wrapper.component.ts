@@ -27,6 +27,7 @@ import {
 } from '@xyflow/system';
 
 import { EdgeContext } from './edge-context';
+import { applyHostState, type HostState } from './host-state';
 import { isAllowedDomAttribute } from './utils';
 import { FlowStore, type RenderedEdge } from './flow-store';
 import type { Edge, EdgeTemplateContext, EdgeTemplateProps } from './types';
@@ -124,16 +125,8 @@ const EDGE_INPUTS = [
     }
   `,
   host: {
-    '[class]': 'classes()',
-    '[attr.data-id]': 'edge().id',
-    '[attr.data-testid]': '"rf__edge-" + edge().id',
-    '[style.z-index]': 'rendered().zIndex',
-    '[attr.tabindex]': 'focusable() ? 0 : null',
-    '[attr.role]': 'edge().ariaRole ?? (focusable() ? "group" : "img")',
-    '[attr.aria-roledescription]': '"edge"',
-    '[attr.aria-describedby]': 'focusable() ? store.a11yIds.edgeDesc : null',
+    // class, attributes and styles are applied by `hostState`, see host-state.ts
     '(keydown)': 'onKeyDown($event)',
-    '[attr.aria-label]': 'edge().ariaLabel ?? "Edge from " + edge().source + " to " + edge().target',
     '(click)': 'onClick($event)',
     '(dblclick)': 'emitMouse(store.props.edgeDoubleClick, $event)',
     '(contextmenu)': 'emitMouse(store.props.edgeContextMenu, $event)',
@@ -227,6 +220,25 @@ export class EdgeWrapperComponent {
       .join(' ');
   });
 
+  /** Everything on the host element. Applied by an effect, so wrappers of unchanged edges do no work. */
+  private readonly hostState = computed<HostState>(() => {
+    const edge = this.edge();
+    const focusable = this.focusable();
+    return {
+      className: this.classes(),
+      attrs: {
+        'data-id': edge.id,
+        'data-testid': 'rf__edge-' + edge.id,
+        tabindex: focusable ? '0' : null,
+        role: edge.ariaRole ?? (focusable ? 'group' : 'img'),
+        'aria-roledescription': 'edge',
+        'aria-describedby': focusable ? this.store.a11yIds.edgeDesc : null,
+        'aria-label': edge.ariaLabel ?? 'Edge from ' + edge.source + ' to ' + edge.target,
+      },
+      styles: { 'z-index': String(this.rendered().zIndex) },
+    };
+  });
+
   readonly templateContext = computed<EdgeTemplateContext>(() => ({ $implicit: this.edgeProps() }));
 
   /** All props of the edge, passed as inputs to components and as the context of templates. */
@@ -288,6 +300,15 @@ export class EdgeWrapperComponent {
   private appliedDomAttributes = new Set<string>();
 
   constructor() {
+    let appliedHostState: HostState | null = null;
+    effect(() => {
+      const next = this.hostState();
+      untracked(() => {
+        applyHostState(this.renderer, this.element, appliedHostState, next);
+        appliedHostState = next;
+      });
+    });
+
     // `domAttributes` of the edge: set new ones, remove those that went away.
     effect(() => {
       const attributes = this.edge().domAttributes ?? {};

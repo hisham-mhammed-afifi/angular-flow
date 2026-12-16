@@ -273,7 +273,7 @@ Edges created by connecting handles (`autoConnect`) are added directly and do no
 `minZoom`, `maxZoom`, `defaultViewport`, `translateExtent`, `panOnDrag`, `panOnScroll`, `zoomOnScroll`, `zoomOnPinch`,
 `zoomOnDoubleClick`, `nodesDraggable`, `nodesConnectable`, `elementsSelectable`, `snapToGrid`, `snapGrid`,
 `nodeOrigin`, `nodeExtent`, `connectionMode`, `connectionLineType`, `connectionRadius`, `isValidConnection`,
-`nodesFocusable`, `edgesFocusable`, `autoPanOnNodeFocus`, `disableKeyboardA11y`, `ariaLabelConfig`, `autoConnect`, `elevateEdgesOnSelect` (raise selected edges above nodes, default `false`), `elevateNodesOnSelect`, `zIndexMode` (`'basic'` | `'auto'` | `'manual'`, default `'basic'`), `deleteKeyCode`, `selectionKeyCode`, `multiSelectionKeyCode`, `colorMode`.
+`nodesFocusable`, `edgesFocusable`, `autoPanOnNodeFocus`, `disableKeyboardA11y`, `ariaLabelConfig`, `autoConnect`, `elevateEdgesOnSelect` (raise selected edges above nodes, default `false`), `onlyRenderVisibleElements` (default `false`, see [Performance](#performance)), `elevateNodesOnSelect`, `zIndexMode` (`'basic'` | `'auto'` | `'manual'`, default `'basic'`), `deleteKeyCode`, `selectionKeyCode`, `multiSelectionKeyCode`, `colorMode`.
 
 **Outputs**: `nodeChanges`, `edgeChanges` (raw change lists, already applied), `connect`, `connectStart`, `connectEnd`,
 `nodeClick`, `nodeDoubleClick`, `nodeDragStart`, `nodeDrag`, `nodeDragStop`, `edgeClick`, `paneClick`,
@@ -350,6 +350,43 @@ Do not persist or push undo history on each change. Commit when the drag ends in
 ```html
 <ng-flow [(nodes)]="nodes" (nodeDragStop)="save()" />
 ```
+
+## Performance
+
+### `onlyRenderVisibleElements`
+
+```html
+<ng-flow [(nodes)]="nodes" [(edges)]="edges" onlyRenderVisibleElements />
+```
+
+Renders only the nodes and edges that are in the viewport, so large flows stay fast while you pan and zoom
+in. Off by default. It works like the React Flow prop:
+
+- A node is rendered while any part of it is inside the pane, and an edge while the box around its two nodes
+  overlaps the pane. Nodes that were never measured, nodes being dragged and the node with keyboard focus always stay rendered.
+- Everything else keeps working on the data: selecting, box selection, deleting, `fitView`, the `FlowService` API,
+  `(nodeChanges)` and the MiniMap (it still shows every node).
+- Elements that are not rendered have no DOM: they cannot be reached with <kbd>Tab</kbd>, their node components
+  are destroyed (and created again when they scroll back in), and so is any state inside them. Keep node state in
+  `data`, not in the component.
+- With the whole flow in view (for example after `fitView` on a big flow) everything is rendered, so the option helps
+  most when zoomed in.
+
+### Tips
+
+- **Replace only what changed.** The flow keeps the internal node and edge objects of untouched elements and
+  only updates the wrappers of changed ones. Update with `nodes.update(list => list.map(n => n.id === id ? { ...n, ... } : n))`
+  and keep the other objects as they are. Re-creating every node object on each change makes every node update.
+- **Commit on `(nodeDragStop)`**, not on every `(nodeChanges)` (see [Saving after drags](#saving-after-drags)).
+  Position changes of a drag are applied once per animation frame.
+- **Declare only the inputs you need** in custom node and edge components. The wrapper passes only the
+  inputs a component declares, and a node whose props did not change does not recompute them.
+- Use `ChangeDetectionStrategy.OnPush` and signals in custom nodes, and keep their templates cheap.
+- Turn on `onlyRenderVisibleElements` from a few hundred nodes on. Hide `<ng-flow-minimap>` for very large flows
+  if you see it in a profile.
+- Static `[style]` objects on nodes are fine, but avoid creating a new `style` or `data` object for every node on each tick.
+- Measure with the demo's **Stress** page (500, 1,000 and 2,000 nodes, FPS meter and a scripted drag and pan run).
+  Numbers are in [docs/PERFORMANCE.md](../../../docs/PERFORMANCE.md).
 
 ## Server-side rendering
 

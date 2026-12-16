@@ -41,6 +41,7 @@ export function createDetachedProps(nodes: Node[] = [], edges: Edge[] = []): Flo
     elevateNodesOnSelect: signal(true),
     zIndexMode: signal<ZIndexMode>('basic'),
     elevateEdgesOnSelect: signal(false),
+    onlyRenderVisibleElements: signal(false),
     multiSelectionKeyCode: signal<string | string[] | null>(['Meta', 'Control']),
     autoPanOnNodeDrag: signal(true),
     autoPanOnConnect: signal(true),

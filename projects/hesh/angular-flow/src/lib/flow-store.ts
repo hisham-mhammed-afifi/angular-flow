@@ -18,6 +18,7 @@ import {
   getViewportForBounds,
   handleExpandParent,
   infiniteExtent,
+  isEdgeVisible,
   initialConnection,
   panBy as systemPanBy,
   reconnectEdge,
@@ -69,6 +70,13 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
   } else if (globalScope.process.env['NODE_ENV'] === undefined) {
     globalScope.process.env['NODE_ENV'] = 'production';
   }
+}
+
+function sameItems<T>(a: T[], b: T[]): boolean {
+  if (a === b) return true;
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
 }
 
 /** The class prefix used by the xyflow CSS: `.xy-flow__node`, `.xy-flow__handle`, ... */
@@ -147,6 +155,7 @@ export class FlowStore {
     this.isAttached = false;
     this.propsSignal.set(createDetachedProps(current.nodes(), current.edges()));
     this.nodeElements.clear();
+    this.forcedIds.clear();
     this.panZoomReady.set(false);
   }
 
@@ -238,20 +247,61 @@ export class FlowStore {
     return nodes.length > 0 && nodes.every((n) => !!n.measured.width && !!n.measured.height);
   });
 
-  /** Visible edges with their computed source/target coordinates. */
+  /** Cache of computed edge positions: an edge is only recomputed when it or one of its nodes changed. */
+  private readonly edgeCache = new Map<
+    string,
+    {
+      edge: Edge;
+      sourceNode: InternalNode;
+      targetNode: InternalNode;
+      sourceZ: number;
+      targetZ: number;
+      connectionMode: ConnectionMode;
+      elevateOnSelect: boolean;
+      zIndexMode: ZIndexMode;
+      result: RenderedEdge;
+    }
+  >();
+  /** Counts `getEdgePosition` runs. For tests and benchmarks. */
+  edgePositionComputations = 0;
+
+  /**
+   * Visible edges with their computed source/target coordinates. Unchanged edges keep the same object, so
+   * their wrappers do not update.
+   */
   readonly renderedEdges = computed<RenderedEdge[]>(() => {
     this.internalNodes();
     const edges = this.edgesSynced();
     const connectionMode = this.props.connectionMode();
     const elevateOnSelect = this.props.elevateEdgesOnSelect();
+    const zIndexMode = this.props.zIndexMode();
     const result: RenderedEdge[] = [];
+    const seen = new Set<string>();
 
     for (const edge of edges) {
       if (edge.hidden) continue;
       const sourceNode = this.nodeLookup.get(edge.source);
       const targetNode = this.nodeLookup.get(edge.target);
       if (!sourceNode || !targetNode || sourceNode.hidden || targetNode.hidden) continue;
+      seen.add(edge.id);
 
+      const cached = this.edgeCache.get(edge.id);
+      if (
+        cached &&
+        cached.edge === edge &&
+        cached.sourceNode === sourceNode &&
+        cached.targetNode === targetNode &&
+        cached.sourceZ === sourceNode.internals.z &&
+        cached.targetZ === targetNode.internals.z &&
+        cached.connectionMode === connectionMode &&
+        cached.elevateOnSelect === elevateOnSelect &&
+        cached.zIndexMode === zIndexMode
+      ) {
+        result.push(cached.result);
+        continue;
+      }
+
+      this.edgePositionComputations++;
       const position = getEdgePosition({
         id: edge.id,
         sourceNode,
@@ -261,9 +311,12 @@ export class FlowStore {
         connectionMode,
         onError: (id, message) => this.onError(id, message),
       });
-      if (!position) continue;
+      if (!position) {
+        this.edgeCache.delete(edge.id);
+        continue;
+      }
 
-      result.push({
+      const rendered: RenderedEdge = {
         ...position,
         edge,
         zIndex: getElevatedEdgeZIndex({
@@ -272,12 +325,66 @@ export class FlowStore {
           sourceNode,
           targetNode,
           elevateOnSelect,
-          zIndexMode: this.props.zIndexMode(),
+          zIndexMode,
         }),
+      };
+      this.edgeCache.set(edge.id, {
+        edge,
+        sourceNode,
+        targetNode,
+        sourceZ: sourceNode.internals.z,
+        targetZ: targetNode.internals.z,
+        connectionMode,
+        elevateOnSelect,
+        zIndexMode,
+        result: rendered,
       });
+      result.push(rendered);
+    }
+    if (this.edgeCache.size > seen.size) {
+      for (const id of this.edgeCache.keys()) if (!seen.has(id)) this.edgeCache.delete(id);
     }
     return result;
   });
+
+  /** The node that has keyboard focus. It stays rendered with `onlyRenderVisibleElements`. */
+  readonly focusedNodeId = signal<string | null>(null);
+
+  /** The nodes to render: all of them, or with `onlyRenderVisibleElements` the ones in the viewport. */
+  readonly visibleNodes = computed<InternalNode[]>(
+    () => {
+      const nodes = this.internalNodes();
+      if (!this.props.onlyRenderVisibleElements()) return nodes;
+      const inside = new Set<InternalNode>(
+        getNodesInside(
+          this.nodeLookup,
+          { x: 0, y: 0, width: this.width(), height: this.height() },
+          this.transform(),
+          true,
+        ) as InternalNode[],
+      );
+      const focused = this.focusedNodeId();
+      return nodes.filter((n) => inside.has(n) || n.id === focused);
+    },
+    { equal: sameItems },
+  );
+
+  /** The edges to render: all of them, or with `onlyRenderVisibleElements` the ones with an end in the viewport. */
+  readonly visibleEdges = computed<RenderedEdge[]>(
+    () => {
+      const edges = this.renderedEdges();
+      if (!this.props.onlyRenderVisibleElements()) return edges;
+      const width = this.width();
+      const height = this.height();
+      const transform = this.transform();
+      return edges.filter((r) => {
+        const sourceNode = this.nodeLookup.get(r.edge.source);
+        const targetNode = this.nodeLookup.get(r.edge.target);
+        return !!sourceNode && !!targetNode && isEdgeVisible({ sourceNode, targetNode, width, height, transform });
+      });
+    },
+    { equal: sameItems },
+  );
 
   /** Edges by id, with their computed positions. */
   readonly renderedEdgeLookup = computed(() => new Map(this.renderedEdges().map((r) => [r.edge.id, r])));
@@ -383,7 +490,6 @@ export class FlowStore {
 
   private readonly nodeElements = new Map<string, HTMLDivElement>();
   private readonly pendingUpdates = new Map<string, InternalNodeUpdate>();
-  private updateScheduled = false;
   private resizeObserver: ResizeObserver | null = null;
 
   /** Created lazily so nothing touches `ResizeObserver` during server rendering. */
@@ -392,7 +498,10 @@ export class FlowStore {
       this.resizeObserver = new ResizeObserver((entries) => {
         for (const entry of entries) {
           const id = (entry.target as HTMLElement).getAttribute('data-id');
-          if (id) this.queueNodeUpdate(id, entry.target as HTMLDivElement, false);
+          if (!id) continue;
+          const force = this.forcedIds.delete(id);
+          if (!force && this.isUnchanged(id, entry)) continue;
+          this.queueNodeUpdate(id, entry.target as HTMLDivElement, force);
         }
         this.flushNodeUpdates();
       });
@@ -411,18 +520,30 @@ export class FlowStore {
     this.resizeObserver?.unobserve(element);
   }
 
-  /** Re-measures a node on the next frame, e.g. after a handle was added or moved. */
+  /** Ids that must be measured again, including their handles, the next time the observer reports them. */
+  private readonly forcedIds = new Set<string>();
+
+  /** The observer reports a size that the node already has, and its handles are known: nothing to measure. */
+  private isUnchanged(id: string, entry: ResizeObserverEntry): boolean {
+    const node = this.nodeLookup.get(id);
+    if (!node?.internals.handleBounds) return false;
+    const box = entry.borderBoxSize?.[0];
+    if (!box) return false;
+    return Math.round(box.inlineSize) === node.measured.width && Math.round(box.blockSize) === node.measured.height;
+  }
+
+  /**
+   * Re-measures a node, e.g. after a handle was added or moved. Instead of reading the layout right away (which
+   * forces a layout), the node is observed again: the browser reports it after the next layout, when the reads are cheap.
+   */
   requestNodeUpdate(id: string): void {
     if (!this.isBrowser) return;
     const element = this.nodeElements.get(id);
-    if (!element) return;
-    this.queueNodeUpdate(id, element, true);
-    if (this.updateScheduled) return;
-    this.updateScheduled = true;
-    requestAnimationFrame(() => {
-      this.updateScheduled = false;
-      this.flushNodeUpdates();
-    });
+    const observer = this.getResizeObserver();
+    if (!element || !observer) return;
+    this.forcedIds.add(id);
+    observer.unobserve(element);
+    observer.observe(element);
   }
 
   private queueNodeUpdate(id: string, nodeElement: HTMLDivElement, force: boolean): void {
@@ -438,6 +559,7 @@ export class FlowStore {
   }
 
   destroy(): void {
+    this.cancelDragFrame();
     this.resizeObserver?.disconnect();
     this.resizeObserver = null;
     this.panZoom?.destroy();
@@ -467,7 +589,7 @@ export class FlowStore {
       panBy: (delta: XYPosition) => this.panBy(delta),
       unselectNodesAndEdges: (params?: { nodes?: Node[]; edges?: Edge[] }) => this.unselectNodesAndEdges(params),
       updateNodePositions: (dragItems: Map<string, NodeDragItem | InternalNode>, dragging?: boolean) =>
-        this.updateNodePositions(dragItems, dragging),
+        this.queueNodePositions(dragItems, dragging),
       onError: (id: string, message: string) => this.onError(id, message),
       onNodeDragStart: (event: MouseEvent | TouchEvent, node: Node, nodes: Node[]) =>
         props.nodeDragStart.emit({ event, node, nodes }),
@@ -481,6 +603,36 @@ export class FlowStore {
       onSelectionDragStop: (event: MouseEvent | TouchEvent, nodes: Node[]) =>
         props.selectionDragStop.emit({ event, nodes }),
     };
+  }
+
+  private pendingDragItems: Map<string, NodeDragItem | InternalNode> | null = null;
+  private dragFrame = 0;
+
+  /**
+   * What XYDrag calls on every pointer move. While dragging, the positions are applied once per animation frame
+   * (XYDrag updates the same `dragItems` in place, so the frame sees the latest ones). The end of a drag applies
+   * right away, so the final position is never lost.
+   */
+  queueNodePositions(dragItems: Map<string, NodeDragItem | InternalNode>, dragging = false): void {
+    if (!dragging || !this.isBrowser || typeof requestAnimationFrame === 'undefined') {
+      this.cancelDragFrame();
+      this.updateNodePositions(dragItems, dragging);
+      return;
+    }
+    this.pendingDragItems = dragItems;
+    if (this.dragFrame) return;
+    this.dragFrame = requestAnimationFrame(() => {
+      this.dragFrame = 0;
+      const items = this.pendingDragItems;
+      this.pendingDragItems = null;
+      if (items) this.updateNodePositions(items, true);
+    });
+  }
+
+  private cancelDragFrame(): void {
+    if (this.dragFrame) cancelAnimationFrame(this.dragFrame);
+    this.dragFrame = 0;
+    this.pendingDragItems = null;
   }
 
   /** Called by XYDrag while nodes are dragged. */

@@ -17,6 +17,7 @@ import { ThemeService } from './theme.service';
         <a routerLink="/hooks" routerLinkActive="active">Hooks</a>
         <a routerLink="/sub-flows" routerLinkActive="active">Sub-flows</a>
         <a routerLink="/two-flows" routerLinkActive="active">Two flows</a>
+        <a routerLink="/stress" routerLinkActive="active">Stress</a>
         <a routerLink="/theming" routerLinkActive="active">Theming</a>
       </nav>
       <div class="segmented topbar__theme" role="group" aria-label="Color mode">

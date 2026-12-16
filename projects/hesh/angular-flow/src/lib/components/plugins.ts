@@ -445,25 +445,54 @@ export class MiniMapComponent {
 
   readonly nodes = computed(() => this.store.internalNodes().filter((n) => n.measured.width && n.measured.height));
 
-  readonly items = computed<MiniMapNodeTemplateContext[]>(() =>
-    this.nodes().map((internal) => {
+  /** Items by node id. An item is only rebuilt when its node or one of the appearance inputs changed. */
+  private readonly itemCache = new Map<
+    string,
+    { internal: InternalNode; inputs: unknown[]; item: MiniMapNodeTemplateContext }
+  >();
+
+  readonly items = computed<MiniMapNodeTemplateContext[]>(() => {
+    const inputs = [
+      this.nodeColor(),
+      this.nodeStrokeColor(),
+      this.nodeStrokeWidth(),
+      this.nodeClassName(),
+      this.nodeBorderRadius(),
+    ];
+    const hasFunction = inputs.some((v) => typeof v === 'function');
+    const items: MiniMapNodeTemplateContext[] = [];
+    const seen = new Set<string>();
+    for (const internal of this.nodes()) {
+      seen.add(internal.id);
+      const cached = this.itemCache.get(internal.id);
+      // functions may read other signals, so their results are not reused
+      if (!hasFunction && cached && cached.internal === internal && cached.inputs.every((v, i) => v === inputs[i])) {
+        items.push(cached.item);
+        continue;
+      }
       const node = internal.internals.userNode as Node;
-      return {
+      const item: MiniMapNodeTemplateContext = {
         id: node.id,
         x: internal.internals.positionAbsolute.x,
         y: internal.internals.positionAbsolute.y,
         width: internal.measured.width ?? 0,
         height: internal.measured.height ?? 0,
         selected: !!node.selected,
-        color: resolve(this.nodeColor(), node),
-        strokeColor: resolve(this.nodeStrokeColor(), node),
-        strokeWidth: this.nodeStrokeWidth(),
-        className: resolve(this.nodeClassName(), node) ?? '',
-        borderRadius: this.nodeBorderRadius(),
+        color: resolve(inputs[0] as NodeAttribute<string>, node),
+        strokeColor: resolve(inputs[1] as NodeAttribute<string>, node),
+        strokeWidth: inputs[2] as number | undefined,
+        className: resolve(inputs[3] as NodeAttribute<string>, node) ?? '',
+        borderRadius: inputs[4] as number,
         node,
       };
-    }),
-  );
+      this.itemCache.set(internal.id, { internal, inputs, item });
+      items.push(item);
+    }
+    if (this.itemCache.size > seen.size) {
+      for (const id of this.itemCache.keys()) if (!seen.has(id)) this.itemCache.delete(id);
+    }
+    return items;
+  });
 
   readonly view = computed(() => {
     const [tx, ty, zoom] = this.store.transform();

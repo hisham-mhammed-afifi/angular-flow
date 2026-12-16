@@ -298,15 +298,21 @@ Open: connecting handles from the keyboard (React Flow has none either), and `ed
 
 ---
 
-## Phase 7: Performance (v0.8)
+## Phase 7: Performance (v0.8) ✅ done
 
 | Item | Work | Size |
 |---|---|---|
-| Benchmark | port the `stress` example (500 and 2,000 nodes) and measure drag FPS and the cost of a full re-render | S |
-| `onlyRenderVisibleElements` | only render nodes and edges in the viewport (`getNodesInside` and `isEdgeVisible` from the system package) | M |
-| Fine-grained updates | keep internal node objects stable (`checkEquality` already does), so `@for` + `track` only updates the changed wrappers. Check that unchanged wrappers do not recompute `componentInputs`. | M |
-| Drag path | batch position changes per animation frame; skip edges that are not connected to dragged nodes | M |
-| Measuring | one shared `ResizeObserver` (done); avoid forced layout in `updateNodeInternals` | S |
+| ✅ Benchmark | "Stress" demo page (500 / 1,000 / 2,000 nodes, live FPS, scripted drag and pan run, also `window.ngFlowBench`). Numbers in [PERFORMANCE.md](PERFORMANCE.md) | S |
+| ✅ `onlyRenderVisibleElements` | only render nodes and edges in the viewport (`getNodesInside` and `isEdgeVisible` from the system package) | M |
+| ✅ Fine-grained updates | stable internal node objects, stable `RenderedEdge` objects (cached by edge and node identity), MiniMap item cache, and wrapper host state applied by effects instead of host bindings. A spec proves that unchanged wrappers do not recompute `componentInputs`. | M |
+| ✅ Drag path | position changes batched per animation frame (`queueNodePositions`), only edges connected to a changed node are recomputed | M |
+| ✅ Measuring | one shared `ResizeObserver` (done); re-measuring goes through the observer (`unobserve` + `observe`) instead of reading layout in a frame callback; no-op reports are skipped | S |
+
+Notes on how it differs from the plan above:
+- The biggest cost was not in the store. Angular runs the host bindings of every wrapper in a `@for` whenever the loop's view is checked, so one moving node re-evaluated about 2,000 host bindings per frame. `NodeWrapperComponent` and `EdgeWrapperComponent` now compute a `hostState` (class, attributes, styles) and apply only the differences from an effect (`host-state.ts`).
+- Batching lives in `queueNodePositions`, which XYDrag calls. `updateNodePositions` itself is still synchronous (the keyboard path and tests use it).
+- Not reached: 60 fps while **all** 1,000 nodes move at once (about 7 fps in the benchmark). Every frame writes 1,000 transforms and 968 edge paths, which is browser work. Dragging one node at 1,000 nodes went from about 9 to about 50 fps. See [PERFORMANCE.md](PERFORMANCE.md).
+- `onlyRenderVisibleElements`: Tab does not reach nodes that are not rendered (the same as React Flow).
 
 Target: 1,000 nodes drag at 60 fps on a mid-range laptop. React Flow 13 states similar goals.
 
