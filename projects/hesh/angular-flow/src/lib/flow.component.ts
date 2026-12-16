@@ -51,6 +51,7 @@ import {
 } from '@xyflow/system';
 
 import { ActiveFlowRegistry } from './active-flow';
+import { injectSystemColorScheme, resolveColorMode } from './color-mode';
 import {
   ConnectionLineComponent,
   ConnectionLineTemplateDirective,
@@ -408,10 +409,14 @@ export class FlowComponent implements FlowProps, OnInit {
     return `translate(${x}px, ${y}px) scale(${zoom})`;
   });
 
-  protected readonly hostClasses = computed(() => {
-    const mode = this.colorMode();
-    return ['xy-flow', 'ng-flow', mode === 'system' ? '' : mode].filter(Boolean).join(' ');
-  });
+  private readonly systemScheme = injectSystemColorScheme();
+
+  /** The theme class in effect: `colorMode`, with `system` resolved from `prefers-color-scheme` (kept live). `null` on the server for `system`. */
+  readonly resolvedColorMode = computed(() => resolveColorMode(this.colorMode(), this.systemScheme.prefersDark()));
+
+  protected readonly hostClasses = computed(() =>
+    ['xy-flow', 'ng-flow', this.resolvedColorMode() ?? ''].filter(Boolean).join(' '),
+  );
 
   /** While the pan key is held, the pane pans with the left button and the wheel scrolls it. */
   private readonly effectivePanOnDrag = computed(() => this.store.panActivationKeyPressed() || this.panOnDrag());
@@ -429,6 +434,9 @@ export class FlowComponent implements FlowProps, OnInit {
   });
 
   constructor() {
+    effect(() => {
+      if (this.colorMode() === 'system') this.systemScheme.watch();
+    });
     this.store.attach(this);
     this.store.domNode = this.host;
 

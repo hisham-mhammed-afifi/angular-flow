@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, signal, inject } from '@angular/core';
 import {
   BackgroundComponent,
   ControlsComponent,
@@ -8,13 +8,15 @@ import {
   type Node,
 } from '@hesh/angular-flow';
 
+import { ThemeService } from '../theme.service';
+
 /** The React Flow quickstart, in Angular. */
 @Component({
   selector: 'app-basic-page',
   imports: [FlowComponent, BackgroundComponent, ControlsComponent, MiniMapComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <ng-flow [(nodes)]="nodes" [(edges)]="edges" fitView elevateEdgesOnSelect>
+    <ng-flow [colorMode]="theme.mode()" [(nodes)]="nodes" [(edges)]="edges" fitView elevateEdgesOnSelect>
       <ng-flow-background variant="lines" />
       <ng-flow-controls />
       <ng-flow-minimap />
@@ -23,6 +25,7 @@ import {
   host: { style: 'display: block; height: 100%' },
 })
 export class BasicPage {
+  protected readonly theme = inject(ThemeService);
   readonly nodes = signal<Node[]>([
     { id: '1', type: 'input', position: { x: 0, y: 0 }, data: { label: 'Input' } },
     { id: '2', position: { x: -100, y: 120 }, data: { label: 'Default A' } },

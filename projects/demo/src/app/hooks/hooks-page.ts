@@ -25,6 +25,8 @@ import {
   type NodeDragEvent,
 } from '@hesh/angular-flow';
 
+import { ThemeService } from '../theme.service';
+
 const defaultNodes: Node[] = [
   { id: 'n1', type: 'note', position: { x: 0, y: 40 }, data: { text: 'A template node type' } },
   { id: 'n2', type: 'color', position: { x: 280, y: 0 }, data: { color: '#fde68a' } },
@@ -143,7 +145,7 @@ export class HooksSidebar {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <main class="canvas">
-      <ng-flow
+      <ng-flow [colorMode]="theme.mode()"
         [defaultNodes]="defaultNodes"
         [defaultEdges]="defaultEdges"
         [nodeChangesMiddleware]="keepLocked"
@@ -183,6 +185,7 @@ export class HooksSidebar {
   host: { class: 'chatbot-page' },
 })
 export class HooksPage {
+  protected readonly theme = inject(ThemeService);
   private readonly flow = inject(FlowService);
 
   readonly defaultNodes = defaultNodes;

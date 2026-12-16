@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, signal, inject } from '@angular/core';
 import {
   BackgroundComponent,
   ConnectionLineTemplateDirective,
@@ -15,6 +15,8 @@ import {
   type Node,
   type Viewport,
 } from '@hesh/angular-flow';
+
+import { ThemeService } from '../theme.service';
 
 /** A node whose input accepts a single connection: the "connection limit" example. */
 @Component({
@@ -60,7 +62,7 @@ export class LimitedNodeComponent {
   `,
   template: `
     <main>
-      <ng-flow
+      <ng-flow [colorMode]="theme.mode()"
         [(nodes)]="nodes"
         [(edges)]="edges"
         [(viewport)]="viewport"
@@ -166,6 +168,7 @@ export class LimitedNodeComponent {
   `,
 })
 export class EventsPage {
+  protected readonly theme = inject(ThemeService);
   readonly nodeTypes = { limited: LimitedNodeComponent };
 
   readonly nodes = signal<Node[]>([

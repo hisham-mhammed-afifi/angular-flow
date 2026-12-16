@@ -1,5 +1,7 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+
+import { ThemeService } from './theme.service';
 
 @Component({
   selector: 'app-root',
@@ -15,9 +17,17 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
         <a routerLink="/hooks" routerLinkActive="active">Hooks</a>
         <a routerLink="/sub-flows" routerLinkActive="active">Sub-flows</a>
         <a routerLink="/two-flows" routerLinkActive="active">Two flows</a>
+        <a routerLink="/theming" routerLinkActive="active">Theming</a>
       </nav>
+      <div class="segmented topbar__theme" role="group" aria-label="Color mode">
+        @for (m of theme.modes; track m) {
+          <button type="button" [class.on]="theme.mode() === m" (click)="theme.mode.set(m)">{{ m }}</button>
+        }
+      </div>
     </header>
     <div class="content"><router-outlet /></div>
   `,
 })
-export class App {}
+export class App {
+  protected readonly theme = inject(ThemeService);
+}

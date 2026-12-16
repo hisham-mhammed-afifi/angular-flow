@@ -18,6 +18,8 @@ import {
   type ReconnectStartEvent,
 } from '@hesh/angular-flow';
 
+import { ThemeService } from '../theme.service';
+
 import { chatNodeTypes, withAriaLabel, type ChatNode, type ChatNodeData } from './chatbot-nodes';
 import { ChatInspector } from './chat-inspector';
 import { ChatPalette, DND_TYPE, createChatBlock } from './chat-palette';
@@ -84,7 +86,7 @@ const STORAGE_KEY = 'ng-flow-chatbot-saved';
     <app-chat-palette />
 
     <main class="canvas" (dragover)="onDragOver($event)" (drop)="onDrop($event)">
-      <ng-flow
+      <ng-flow [colorMode]="theme.mode()"
         [(nodes)]="nodes"
         [(edges)]="edges"
         [nodeTypes]="nodeTypes"
@@ -107,6 +109,7 @@ const STORAGE_KEY = 'ng-flow-chatbot-saved';
             <button type="button" (click)="save()">Save</button>
             <button type="button" (click)="restore()" [disabled]="!hasSaved()">Restore</button>
             <button type="button" (click)="exportJson()">Export JSON</button>
+            <button type="button" (click)="theme.toggle()" [attr.aria-pressed]="theme.dark()">{{ theme.dark() ? '☀ Light' : '🌙 Dark' }}</button>
           </div>
         </ng-flow-panel>
         @if (selectedNode(); as node) {
@@ -147,6 +150,7 @@ const STORAGE_KEY = 'ng-flow-chatbot-saved';
   host: { class: 'chatbot-page' },
 })
 export class ChatbotPage {
+  protected readonly theme = inject(ThemeService);
   private readonly flow = inject(FlowService);
   readonly hasSaved = signal(typeof localStorage !== 'undefined' && !!localStorage.getItem(STORAGE_KEY));
 

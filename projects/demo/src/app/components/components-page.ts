@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, signal, inject } from '@angular/core';
 import {
   BackgroundComponent,
   BaseEdgeComponent,
@@ -24,6 +24,8 @@ import {
   type NodeTypes,
   type ShouldResize,
 } from '@hesh/angular-flow';
+
+import { ThemeService } from '../theme.service';
 
 /** A node you can resize from every side and corner. */
 @Component({
@@ -149,7 +151,7 @@ export class ToolbarEdge {
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <ng-flow
+    <ng-flow [colorMode]="theme.mode()"
       [(nodes)]="nodes"
       [(edges)]="edges"
       [nodeTypes]="nodeTypes"
@@ -219,6 +221,7 @@ export class ToolbarEdge {
   host: { class: 'components-page' },
 })
 export class ComponentsPage {
+  protected readonly theme = inject(ThemeService);
   readonly positions = ['top', 'right', 'bottom', 'left'] as const;
   readonly aligns: Align[] = ['start', 'center', 'end'];
   readonly position = signal<Position>(Position.Top);

@@ -8,7 +8,7 @@ import type { Edge, Node } from './types';
 @Component({
   selector: 'ssr-app',
   imports: [FlowComponent],
-  template: `<div style="height: 300px"><ng-flow [(nodes)]="nodes" [(edges)]="edges" fitView /></div>`,
+  template: `<div style="height: 300px"><ng-flow [(nodes)]="nodes" [(edges)]="edges" colorMode="system" fitView /></div>`,
 })
 class SsrApp {
   nodes = signal<Node[]>([
@@ -28,6 +28,8 @@ describe('<ng-flow> on the server', () => {
       { document: '<!doctype html><html><head></head><body><ssr-app></ssr-app></body></html>' },
     );
     expect(html).toContain('xy-flow__renderer');
+    // `system` has no known preference on the server: no theme class, `color-scheme: light dark` decides.
+    expect(html).not.toMatch(/class="[^"]*\b(light|dark)\b[^"]*"[^>]*>\s*<div[^>]*xy-flow__renderer/);
     expect(html).toContain('xy-flow__node');
     expect(add.mock.calls.filter(([type]) => type === 'keydown')).toEqual([]);
     expect(addWindow.mock.calls.filter(([type]) => type === 'blur')).toEqual([]);

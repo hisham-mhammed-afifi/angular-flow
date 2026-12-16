@@ -88,3 +88,56 @@ app-root { display: flex; flex-direction: column; height: 100vh; }
 .modal__dialog pre { margin: 0 0 12px; }
 .modal__close { font: inherit; padding: 6px 14px; border: 1px solid #cbd5e1; border-radius: 6px; background: #f8fafc; cursor: pointer; }
 :focus-visible { outline: 2px solid #4f46e5; outline-offset: 2px; }
+
+/* ---- theme switcher and theming page ---- */
+.segmented { display: inline-flex; border: 1px solid #cbd5e1; border-radius: 8px; overflow: hidden; }
+.segmented button { font: inherit; font-size: 12px; padding: 4px 10px; border: 0; background: transparent; color: inherit; cursor: pointer; text-transform: capitalize; }
+.segmented button.on { background: #4338ca; color: #fff; }
+.topbar__theme { margin-left: auto; }
+.theming__bar { display: flex; align-items: center; gap: 16px; padding: 8px 16px; border-bottom: 1px solid #e2e8f0; }
+.theming__flow { flex: 1; min-height: 0; }
+
+/* Tailwind-style utilities. They are unlayered, so they beat the library's `@layer xyflow` without !important. */
+.tw-rounded-xl { border-radius: 12px; }
+.tw-shadow-lg { box-shadow: 0 10px 15px -3px rgb(0 0 0 / .15), 0 4px 6px -4px rgb(0 0 0 / .15); }
+.tw-bg-sky-50 { background-color: #f0f9ff; }
+.tw-border-2 { border-width: 2px; }
+.tw-border-sky-400 { border-color: #38bdf8; }
+.tw-text-sky-900 { color: #0c4a6e; }
+.tw-font-semibold { font-weight: 600; }
+.tw-px-4 { padding-left: 16px; padding-right: 16px; }
+.tw-py-2 { padding-top: 8px; padding-bottom: 8px; }
+
+/* turbo flow */
+.turbo-flow { --xy-background-color: #0b0b10; --xy-background-pattern-color: #1f1f2b; }
+.turbo-flow .xy-flow__edge-path { stroke-width: 2; }
+.turbo-node { display: block; border-radius: 10px; padding: 2px; background: linear-gradient(135deg, #ae53ba, #2a8af6); box-shadow: 0 0 20px rgba(122, 90, 220, .35); }
+.turbo-node.selected { box-shadow: 0 0 0 2px #fff, 0 0 28px rgba(122, 90, 220, .7); }
+.turbo-node__body { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 8px; background: #141419; color: #f3f4f6; }
+.turbo-node__icon { font-size: 20px; }
+.turbo-node__title { font-weight: 600; font-size: 13px; }
+.turbo-node__subtitle { font-size: 11px; color: #9ca3af; }
+.turbo-node .xy-flow__handle { width: 8px; height: 8px; background: #fff; border: 2px solid #7c5cdc; }
+
+/* ---- dark demo chrome (`html.demo-dark`, set by ThemeService) ---- */
+html.demo-dark, html.demo-dark body { background: #0f1115; color: #e5e7eb; }
+html.demo-dark .topbar, html.demo-dark .theming__bar { background: #14161b; border-color: #2a2d35; }
+html.demo-dark .topbar a { color: #9ca3af; }
+html.demo-dark .topbar a.active { background: #272a4a; color: #c7d2fe; }
+html.demo-dark .segmented { border-color: #3a3e48; }
+html.demo-dark .palette, html.demo-dark .inspector-pane { background: #14161b; border-color: #2a2d35; }
+html.demo-dark .palette__item, html.demo-dark .toolbar, html.demo-dark .inspector, html.demo-dark .node-actions,
+html.demo-dark .modal__dialog, html.demo-dark .hooks-note, html.demo-dark .limited-node, html.demo-dark .xy-flow__node-item { background: #1b1d23; border-color: #3a3e48; color: #e5e7eb; }
+html.demo-dark .hint, html.demo-dark .toolbar__stats, html.demo-dark .inspector__field, html.demo-dark .hooks__log, html.demo-dark .hooks__sidebar dd { color: #9ca3af; }
+html.demo-dark .inspector__field input, html.demo-dark .inspector input, html.demo-dark .modal__close { background: #0f1115; border-color: #3a3e48; color: #e5e7eb; }
+html.demo-dark .toolbar button, html.demo-dark .node-actions button, html.demo-dark .hooks__buttons button { background: #272a4a; border-color: #3f4380; color: #c7d2fe; }
+html.demo-dark .chat-node { background: #1b1d23; border-color: #3a3e48; color: #e5e7eb; }
+html.demo-dark .chat-node__body code { background: #0f1115; }
+html.demo-dark .chat-node__button { background: #14161b; border-color: #3a3e48; }
+html.demo-dark .chat-node__button--yes { background: #0f2a1a; border-color: #166534; }
+html.demo-dark .chat-node__button--no { background: #2a1414; border-color: #7f1d1d; }
+html.demo-dark .chat-node .xy-flow__handle { background: #1b1d23; }
+html.demo-dark .chat-node--subdialog { background: rgba(99, 102, 241, .12); }
+html.demo-dark .sub-flows__panel { background: #1b1d23 !important; border-color: #3a3e48 !important; color: #e5e7eb; }
+html.demo-dark .sub-flows__message { color: #c7d2fe !important; }
+html.demo-dark .group-box__label { color: #9ca3af !important; }

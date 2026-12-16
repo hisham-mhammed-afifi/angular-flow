@@ -19,7 +19,7 @@
             "outputPath": "dist/hesh/angular-flow",
             "assets": [
               {
-                "glob": "style.css",
+                "glob": "{style,base,xy-theme}.css",
                 "input": "projects/hesh/angular-flow/src/lib/styles",
                 "output": "styles"
               },
@@ -91,8 +91,8 @@
                 },
                 {
                   "type": "anyComponentStyle",
-                  "maximumWarning": "4kB",
-                  "maximumError": "8kB"
+                  "maximumWarning": "8kB",
+                  "maximumError": "16kB"
                 }
               ],
               "outputHashing": "all"

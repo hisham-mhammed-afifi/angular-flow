@@ -364,8 +364,47 @@ app already defined is never changed, and nothing is added on the server.
 
 ## Theming
 
+### Stylesheets
+
+| Import | What it is |
+|---|---|
+| `@hesh/angular-flow/styles/style.css` | The full stylesheet: structure plus the default look. Use this one by default. |
+| `@hesh/angular-flow/styles/base.css` | Structure and a minimal look, no theme. For fully custom designs. |
+| `@hesh/angular-flow/styles/xy-theme.css` | Optional React Flow 13 theme (rounded nodes, soft shadows, accent color). Import it **after** `style.css`. |
+
+```json
+"styles": [
+  "node_modules/@hesh/angular-flow/styles/style.css",
+  "node_modules/@hesh/angular-flow/styles/xy-theme.css",
+  "src/styles.css"
+]
+```
+
+Use `base.css` instead of `style.css` (not together with it) for a custom look. Set the accent color of the theme with
+`--xy-theme-primary` on `:root`.
+
+### CSS layers
+
+Every stylesheet is wrapped in `@layer xyflow`, as in React Flow 13. Unlayered styles always beat layered ones, so your
+app styles win over the library without `!important` or extra specificity:
+
+```css
+.xy-flow__node { border-radius: 16px; } /* wins, no matter how specific the library rule is */
+```
+
+If you use your own layers, declare the order up front: `@layer reset, xyflow, app;`.
+
+### Color mode
+
+`colorMode` takes `'light'` (default), `'dark'` or `'system'`. The flow adds the `light` or `dark` class to `<ng-flow>`
+(`color-scheme` and the `light-dark()` colors follow it). `'system'` reads `prefers-color-scheme`, updates live when the OS
+setting changes, and removes its listener when the flow is destroyed. On the server `'system'` adds no class, so the
+`color-scheme: light dark` default paints the right theme without a flash. `FlowComponent.resolvedColorMode()` returns
+the class in effect, and `resolveColorMode(mode, prefersDark)` is exported for your own code.
+
 The stylesheet uses the same CSS variables as React Flow (`--xy-node-background-color`, `--xy-edge-stroke`,
-`--xy-handle-background-color`, ...). Set `colorMode="dark"` for the dark theme.
+`--xy-handle-background-color`, ...). The demo's **Theming** page shows a light/dark/system switcher, `xy-theme.css`,
+Tailwind-style utility classes and a "turbo flow" look.
 
 ## License
 

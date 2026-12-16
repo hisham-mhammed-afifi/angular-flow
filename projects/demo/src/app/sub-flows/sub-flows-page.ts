@@ -16,6 +16,8 @@ import {
   type ZIndexMode,
 } from '@hesh/angular-flow';
 
+import { ThemeService } from '../theme.service';
+
 /** A resizable container for other nodes. */
 @Component({
   selector: 'app-group-box',
@@ -102,7 +104,7 @@ const initialEdges: Edge[] = [
   hostDirectives: [FlowProviderDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <ng-flow
+    <ng-flow [colorMode]="theme.mode()"
       [(nodes)]="nodes"
       [(edges)]="edges"
       [nodeTypes]="nodeTypes"
@@ -144,6 +146,7 @@ const initialEdges: Edge[] = [
   `,
 })
 export class SubFlowsPage {
+  protected readonly theme = inject(ThemeService);
   private readonly flow = inject(FlowService);
 
   readonly nodes = signal<Node[]>(initialNodes);

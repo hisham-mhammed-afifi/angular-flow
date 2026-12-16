@@ -17,6 +17,8 @@
   ],
   "exports": {
     ".": "./src/public-api.ts",
-    "./styles/style.css": "./styles/style.css"
+    "./styles/style.css": "./styles/style.css",
+    "./styles/base.css": "./styles/base.css",
+    "./styles/xy-theme.css": "./styles/xy-theme.css"
   }
 }

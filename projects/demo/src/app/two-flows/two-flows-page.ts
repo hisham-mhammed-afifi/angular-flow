@@ -1,5 +1,7 @@
-import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, signal, inject } from '@angular/core';
 import { BackgroundComponent, FlowComponent, type Edge, type Node } from '@hesh/angular-flow';
+
+import { ThemeService } from '../theme.service';
 
 /** Two flows on one page: keyboard shortcuts must only affect the active one. */
 @Component({
@@ -8,10 +10,10 @@ import { BackgroundComponent, FlowComponent, type Edge, type Node } from '@hesh/
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="half" data-testid="flow-a">
-      <ng-flow [(nodes)]="nodesA" [(edges)]="edgesA" fitView><ng-flow-background /></ng-flow>
+      <ng-flow [colorMode]="theme.mode()" [(nodes)]="nodesA" [(edges)]="edgesA" fitView><ng-flow-background /></ng-flow>
     </div>
     <div class="half" data-testid="flow-b">
-      <ng-flow [(nodes)]="nodesB" [(edges)]="edgesB" fitView><ng-flow-background /></ng-flow>
+      <ng-flow [colorMode]="theme.mode()" [(nodes)]="nodesB" [(edges)]="edgesB" fitView><ng-flow-background /></ng-flow>
     </div>
   `,
   styles: `
@@ -20,6 +22,7 @@ import { BackgroundComponent, FlowComponent, type Edge, type Node } from '@hesh/
   `,
 })
 export class TwoFlowsPage {
+  protected readonly theme = inject(ThemeService);
   readonly nodesA = signal<Node[]>([
     { id: 'a1', type: 'input', position: { x: 0, y: 0 }, data: { label: 'A1' } },
     { id: 'a2', position: { x: 0, y: 100 }, data: { label: 'A2' } },

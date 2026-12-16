@@ -284,17 +284,17 @@ Open: connecting handles from the keyboard (React Flow has none either), and `ed
 
 ---
 
-## Phase 6: Styling and theming (v0.7)
+## Phase 6: Styling and theming (v0.7) ✅ done
 
 | Feature | Work | Size |
 |---|---|---|
-| `colorMode="system"` | detect with `matchMedia('(prefers-color-scheme: dark)')` and update live (React Flow 13 does this) | S |
-| CSS layers | wrap the stylesheet in `@layer xyflow` so app styles always win without `!important` (React Flow 13) | S |
-| `base.css` | a minimal stylesheet with no theme, for fully custom looks | S |
-| `xy-theme.css` | port React Flow 13's new theme as an optional import | S |
-| Examples | dark mode, Tailwind, "turbo flow" styling | S |
+| ✅ `colorMode="system"` | detect with `matchMedia('(prefers-color-scheme: dark)')` and update live (React Flow 13 does this) | S |
+| ✅ CSS layers | wrap the stylesheet in `@layer xyflow` so app styles always win without `!important` (React Flow 13) | S |
+| ✅ `base.css` | a minimal stylesheet with no theme, for fully custom looks | S |
+| ✅ `xy-theme.css` | port React Flow 13's new theme as an optional import | S |
+| ✅ Examples | dark mode, Tailwind, "turbo flow" styling | S |
 
-`scripts/build-css.mjs` already merges the xyflow stylesheets, so it will generate all three files.
+`scripts/build-css.mjs` generates `style.css`, `base.css` and `xy-theme.css` from the `@xyflow/system` sources, each wrapped in `@layer xyflow`. `xy-theme.css` is the shared xyflow theme that ships in `@xyflow/system` (React Flow 13's theme). The demo has a Theming page and a dark-mode switcher.
 
 ---
 

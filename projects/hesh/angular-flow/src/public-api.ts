@@ -181,3 +181,5 @@ export type {
   FitBoundsOptions,
   ConnectionState,
 } from '@xyflow/system';
+
+export { resolveColorMode, type ResolvedColorMode } from './lib/color-mode';
