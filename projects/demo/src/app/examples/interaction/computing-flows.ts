@@ -44,7 +44,7 @@ export class NumberNode {
   template: `
     <ng-flow-handle type="target" position="left" />
     <div>Sum of {{ inputs().length }} input(s)</div>
-    <strong>{{ total() }}</strong>
+    <strong data-testid="sum-total">{{ total() }}</strong>
   `,
   host: { class: 'calc-node calc-node--sum' },
 })
@@ -60,7 +60,7 @@ export class SumNode {
   imports: [FlowComponent, BackgroundComponent, ControlsComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <ng-flow [colorMode]="theme.mode()" [(nodes)]="nodes" [(edges)]="edges" [nodeTypes]="nodeTypes" fitView>
+    <ng-flow data-testid="flow" [colorMode]="theme.mode()" [(nodes)]="nodes" [(edges)]="edges" [nodeTypes]="nodeTypes" fitView>
       <ng-flow-background />
       <ng-flow-controls />
     </ng-flow>

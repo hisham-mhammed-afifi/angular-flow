@@ -10,7 +10,7 @@ import { chatAriaLabel, type ChatNode, type ChatNodeData } from './chatbot-nodes
   template: `
     <h2 id="inspector-title">Inspector</h2>
     @if (selected(); as node) {
-      <p class="hint"><b>{{ node.type }}</b> · {{ node.id }}</p>
+      <p class="hint" data-testid="inspector-hint"><b>{{ node.type }}</b> · {{ node.id }}</p>
       @for (field of fields; track field.key) {
         @if (node.data[field.key] !== undefined) {
           <label class="inspector__field">
@@ -20,7 +20,7 @@ import { chatAriaLabel, type ChatNode, type ChatNodeData } from './chatbot-nodes
         }
       }
     } @else {
-      <p class="hint">Select a single block to edit it.</p>
+      <p class="hint" data-testid="inspector-hint">Select a single block to edit it.</p>
     }
   `,
   host: { class: 'inspector-pane', role: 'region', 'aria-labelledby': 'inspector-title' },

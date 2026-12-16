@@ -19,7 +19,7 @@ import { ThemeService } from '../../theme.service';
   imports: [FlowComponent, BackgroundComponent, ControlsComponent, PanelComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <ng-flow [colorMode]="theme.mode()" [(nodes)]="nodes" [(edges)]="edges" [isValidConnection]="isValidConnection" fitView>
+    <ng-flow data-testid="flow" [colorMode]="theme.mode()" [(nodes)]="nodes" [(edges)]="edges" [isValidConnection]="isValidConnection" fitView>
       <ng-flow-background />
       <ng-flow-controls />
       <ng-flow-panel position="top-left">

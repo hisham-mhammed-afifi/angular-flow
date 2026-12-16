@@ -145,7 +145,7 @@ export class HooksSidebar {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <main class="canvas">
-      <ng-flow [colorMode]="theme.mode()"
+      <ng-flow data-testid="flow" [colorMode]="theme.mode()"
         [defaultNodes]="defaultNodes"
         [defaultEdges]="defaultEdges"
         [nodeChangesMiddleware]="keepLocked"

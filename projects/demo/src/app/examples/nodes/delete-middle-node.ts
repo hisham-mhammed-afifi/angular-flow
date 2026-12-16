@@ -21,12 +21,12 @@ import { ThemeService } from '../../theme.service';
   hostDirectives: [FlowProviderDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <ng-flow [colorMode]="theme.mode()" [(nodes)]="nodes" [(edges)]="edges" (delete)="onDelete($event)" fitView>
+    <ng-flow data-testid="flow" [colorMode]="theme.mode()" [(nodes)]="nodes" [(edges)]="edges" (delete)="onDelete($event)" fitView>
       <ng-flow-background />
       <ng-flow-controls />
       <ng-flow-panel position="top-left">
         <div class="toolbar">
-          <span class="toolbar__stats">Select a node and press Backspace. {{ message() }}</span>
+          <span class="toolbar__stats" data-testid="status">Select a node and press Backspace. {{ message() }}</span>
         </div>
       </ng-flow-panel>
     </ng-flow>

@@ -33,6 +33,8 @@ jobs:
         run: npx ng build demo
       - name: Build the demo with zone.js
         run: npm run build:zone
+      - name: Build the demo for SSR (prerenders basic, chatbot, components, theming)
+        run: npx ng build demo -c production,ssr
       - name: Check what would be published
         run: npm pack --dry-run
         working-directory: dist/hesh/angular-flow
@@ -40,6 +42,15 @@ jobs:
         with:
           name: library-dist
           path: dist/hesh/angular-flow
+          retention-days: 7
+      # The e2e jobs serve these builds, so the demo is built once and shared by every project and shard.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: demo-dist
+          path: |
+            dist/demo
+            dist/demo-zone
+            dist/demo-ssr
           retention-days: 7
 
   test:
@@ -69,7 +80,50 @@ jobs:
           retention-days: 7
 
   e2e:
-    name: E2E (Playwright, zoneless and zone.js)
+    name: E2E (${{ matrix.name }})
+    needs: build
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: chromium 1/2, args: '--project=chromium --shard=1/2', blob: chromium-1 }
+          - { name: chromium 2/2, args: '--project=chromium --shard=2/2', blob: chromium-2 }
+          - { name: chromium-zone, args: '--project=chromium-zone', blob: chromium-zone }
+          - { name: ssr, args: '--project=ssr', blob: ssr }
+    env:
+      E2E_DIST: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: demo-dist
+          path: dist
+      - run: npx playwright install --with-deps chromium
+      - name: Playwright
+        run: npx playwright test ${{ matrix.args }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright-blob-${{ matrix.blob }}
+          path: blob-report
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-results-${{ matrix.blob }}
+          path: test-results
+          retention-days: 7
+
+  e2e-report:
+    name: E2E report
+    needs: e2e
+    if: always()
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -78,15 +132,17 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
-      - run: npm run e2e
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: playwright-blob-*
+          path: all-blobs
+          merge-multiple: true
+      - name: Merge the shards into one HTML report
+        run: npx playwright merge-reports --reporter=html,github ./all-blobs
       - uses: actions/upload-artifact@v4
-        if: failure()
         with:
           name: playwright-report
-          path: |
-            playwright-report
-            test-results
+          path: playwright-report
           retention-days: 7
 
   size:

@@ -90,7 +90,7 @@ export function createChatBlock(type: string, position: { x: number; y: number }
         <span aria-hidden="true">{{ item.icon }}</span> {{ item.label }}
       </button>
     }
-    <p class="hint palette__count">{{ nodes().length }} blocks on the canvas</p>
+    <p class="hint palette__count" data-testid="palette-count">{{ nodes().length }} blocks on the canvas</p>
     <div class="hint">
       <p><b>Connect:</b> drag from a dot to another dot.</p>
       <p><b>Reconnect:</b> drag the end of a link to another dot. Drop it on the canvas to delete it.</p>

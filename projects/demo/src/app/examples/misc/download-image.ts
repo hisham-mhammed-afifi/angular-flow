@@ -21,7 +21,7 @@ import { ThemeService } from '../../theme.service';
   hostDirectives: [FlowProviderDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <ng-flow [colorMode]="theme.mode()" [(nodes)]="nodes" [(edges)]="edges" fitView>
+    <ng-flow data-testid="flow" [colorMode]="theme.mode()" [(nodes)]="nodes" [(edges)]="edges" fitView>
       <ng-flow-background />
       <ng-flow-controls />
       <ng-flow-panel position="top-right">

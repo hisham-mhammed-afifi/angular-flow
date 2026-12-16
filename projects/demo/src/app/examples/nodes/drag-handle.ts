@@ -40,7 +40,7 @@ export class GripNode {
   imports: [FlowComponent, BackgroundComponent, ControlsComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <ng-flow [colorMode]="theme.mode()" [(nodes)]="nodes" [(edges)]="edges" [nodeTypes]="nodeTypes" fitView>
+    <ng-flow data-testid="flow" [colorMode]="theme.mode()" [(nodes)]="nodes" [(edges)]="edges" [nodeTypes]="nodeTypes" fitView>
       <ng-flow-background />
       <ng-flow-controls />
     </ng-flow>

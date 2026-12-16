@@ -94,8 +94,8 @@ const STORAGE_KEY = 'ng-flow-chatbot-saved';
   template: `
     <app-chat-palette />
 
-    <main class="canvas" (dragover)="onDragOver($event)" (drop)="onDrop($event)">
-      <ng-flow [colorMode]="theme.mode()"
+    <main class="canvas" data-testid="canvas" (dragover)="onDragOver($event)" (drop)="onDrop($event)">
+      <ng-flow data-testid="flow" [colorMode]="theme.mode()"
         [(nodes)]="nodes"
         [(edges)]="edges"
         [nodeTypes]="nodeTypes"
@@ -119,7 +119,7 @@ const STORAGE_KEY = 'ng-flow-chatbot-saved';
         <ng-flow-minimap [nodeColor]="miniMapColor" />
         <ng-flow-panel position="top-right">
           <div class="toolbar">
-            <span class="toolbar__stats">{{ nodes().length }} blocks · {{ edges().length }} links</span>
+            <span class="toolbar__stats" data-testid="toolbar-stats">{{ nodes().length }} blocks · {{ edges().length }} links</span>
             <button type="button" (click)="history.undo()" [disabled]="!history.canUndo()" title="Undo (Ctrl+Z)">↶ Undo</button>
             <button type="button" (click)="history.redo()" [disabled]="!history.canRedo()" title="Redo (Ctrl+Y)">↷ Redo</button>
             <button type="button" (click)="autoLayout()" title="Arrange the blocks with dagre">Auto-layout</button>
@@ -143,7 +143,7 @@ const STORAGE_KEY = 'ng-flow-chatbot-saved';
         }
       </ng-flow>
       @if (lastEvent()) {
-        <div class="event-log">{{ lastEvent() }}</div>
+        <div class="event-log" data-testid="event-log">{{ lastEvent() }}</div>
       }
       <app-context-menu [menu]="menu()" (closed)="menu.set(null)" />
     </main>

@@ -19,7 +19,7 @@ import { ThemeService } from '../../theme.service';
   hostDirectives: [FlowProviderDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <ng-flow [colorMode]="theme.mode()" [(nodes)]="nodes" (nodeDrag)="onDrag($event)" (nodeDragStop)="clear()" fitView>
+    <ng-flow data-testid="flow" [colorMode]="theme.mode()" [(nodes)]="nodes" (nodeDrag)="onDrag($event)" (nodeDragStop)="clear()" fitView>
       <ng-flow-background />
       <ng-flow-controls />
       <ng-flow-panel position="top-left"><div class="toolbar"><span class="toolbar__stats">Drag a node over another one.</span></div></ng-flow-panel>

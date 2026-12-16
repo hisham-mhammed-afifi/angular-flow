@@ -16,7 +16,7 @@ import { ThemeService } from '../theme.service';
   imports: [FlowComponent, BackgroundComponent, ControlsComponent, MiniMapComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <ng-flow [colorMode]="theme.mode()" [(nodes)]="nodes" [(edges)]="edges" fitView elevateEdgesOnSelect>
+    <ng-flow data-testid="flow" [colorMode]="theme.mode()" [(nodes)]="nodes" [(edges)]="edges" fitView elevateEdgesOnSelect>
       <ng-flow-background variant="lines" />
       <ng-flow-controls />
       <ng-flow-minimap />

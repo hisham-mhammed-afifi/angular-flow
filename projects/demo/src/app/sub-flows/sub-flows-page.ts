@@ -104,7 +104,7 @@ const initialEdges: Edge[] = [
   hostDirectives: [FlowProviderDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <ng-flow [colorMode]="theme.mode()"
+    <ng-flow data-testid="flow" [colorMode]="theme.mode()"
       [(nodes)]="nodes"
       [(edges)]="edges"
       [nodeTypes]="nodeTypes"
@@ -133,7 +133,7 @@ const initialEdges: Edge[] = [
           </label>
           <small>Drag a node onto a group to put it inside, out of all groups to take it out.</small>
           @if (message()) {
-            <small class="sub-flows__message">{{ message() }}</small>
+            <small class="sub-flows__message" data-testid="subflows-message">{{ message() }}</small>
           }
         </div>
       </ng-flow-panel>

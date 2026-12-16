@@ -6,7 +6,7 @@ app-root { display: flex; flex-direction: column; height: 100vh; }
 .topbar { display: flex; align-items: center; gap: 24px; padding: 0 16px; height: 48px; border-bottom: 1px solid #e2e8f0; background: #fff; }
 .topbar__logo { font-weight: 700; }
 .topbar__menu { font: inherit; border: 1px solid #cbd5e1; background: transparent; color: inherit; border-radius: 6px; padding: 2px 8px; cursor: pointer; margin-right: -12px; }
-.topbar__sub { color: #64748b; font-size: 14px; }
+.topbar__sub { color: #475569; font-size: 14px; }
 .shell { flex: 1; min-height: 0; display: flex; }
 .sidebar { width: 232px; flex: none; overflow: auto; padding: 8px 8px 24px; border-right: 1px solid #e2e8f0; background: #f8fafc; }
 .sidebar ul { list-style: none; margin: 0; padding: 0; }
@@ -14,13 +14,13 @@ app-root { display: flex; flex-direction: column; height: 100vh; }
 .sidebar a { display: block; padding: 4px 8px; border-radius: 6px; color: #334155; text-decoration: none; font-size: 13px; }
 .sidebar a:hover { background: #eef2ff; }
 .sidebar a.active { background: #eef2ff; color: #4338ca; font-weight: 600; }
-.sidebar a.alias { color: #64748b; }
-.sidebar a small { color: #94a3b8; font-size: 11px; }
+.sidebar a.alias { color: #475569; }
+.sidebar a small { color: #5b6678; font-size: 11px; }
 .content { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .example-body { flex: 1; min-height: 0; }
 .example-header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 6px 16px; border-bottom: 1px solid #e2e8f0; font-size: 13px; background: #fff; }
 .example-header__text { color: #64748b; }
-.example-header__source { margin-left: auto; font-size: 12px; color: #64748b; }
+.example-header__source { margin-left: auto; font-size: 12px; color: #475569; }
 .example-header code { background: #f1f5f9; padding: 1px 5px; border-radius: 4px; }
 
 /* ---- chatbot page ---- */
@@ -137,9 +137,10 @@ html.demo-dark, html.demo-dark body { background: #0f1115; color: #e5e7eb; }
 html.demo-dark .topbar, html.demo-dark .theming__bar { background: #14161b; border-color: #2a2d35; }
 html.demo-dark .sidebar, html.demo-dark .example-header { background: #14161b; border-color: #2a2d35; }
 html.demo-dark .sidebar a { color: #9ca3af; }
+html.demo-dark .sidebar__group, html.demo-dark .sidebar a small { color: #9ca3af; }
 html.demo-dark .sidebar a:hover, html.demo-dark .sidebar a.active { background: #272a4a; color: #c7d2fe; }
-html.demo-dark .example-header__text, html.demo-dark .example-header__source, html.demo-dark .topbar__menu { font: inherit; border: 1px solid #cbd5e1; background: transparent; color: inherit; border-radius: 6px; padding: 2px 8px; cursor: pointer; margin-right: -12px; }
-.topbar__sub { color: #9ca3af; }
+html.demo-dark .example-header__text, html.demo-dark .example-header__source, html.demo-dark .topbar__menu { color: #9ca3af; }
+html.demo-dark .topbar__sub { color: #9ca3af; }
 html.demo-dark .example-header code { background: #0f1115; }
 html.demo-dark .segmented { border-color: #3a3e48; }
 html.demo-dark .palette, html.demo-dark .inspector-pane { background: #14161b; border-color: #2a2d35; }

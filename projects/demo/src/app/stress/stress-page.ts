@@ -35,14 +35,14 @@ function generate(count: number): { nodes: Node[]; edges: Edge[] } {
   imports: [FlowComponent, BackgroundComponent, ControlsComponent, MiniMapComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <ng-flow [colorMode]="theme.mode()" [(nodes)]="nodes" [(edges)]="edges" [minZoom]="0.05" [onlyRenderVisibleElements]="onlyVisible()" fitView (init)="api = $event">
+    <ng-flow data-testid="flow" [colorMode]="theme.mode()" [(nodes)]="nodes" [(edges)]="edges" [minZoom]="0.05" [onlyRenderVisibleElements]="onlyVisible()" fitView (init)="api = $event">
       <ng-flow-background />
       <ng-flow-controls />
       @if (showMiniMap()) {
         <ng-flow-minimap />
       }
     </ng-flow>
-    <div class="stress-panel">
+    <div class="stress-panel" data-testid="stress-panel">
       <div class="stress-panel__row">
         @for (c of counts; track c) {
           <button type="button" [class.on]="count() === c" (click)="setCount(c)">{{ c }}</button>
@@ -50,7 +50,7 @@ function generate(count: number): { nodes: Node[]; edges: Edge[] } {
       </div>
       <label><input type="checkbox" [checked]="showMiniMap()" (change)="showMiniMap.set(!showMiniMap())" /> MiniMap</label>
       <label><input type="checkbox" [checked]="onlyVisible()" (change)="onlyVisible.set(!onlyVisible())" /> onlyRenderVisibleElements</label>
-      <div class="stress-panel__fps">{{ fps() }} fps</div>
+      <div class="stress-panel__fps" data-testid="stress-fps">{{ fps() }} fps</div>
       <button type="button" [disabled]="running()" (click)="bench()">{{ running() ? 'Running…' : 'Run benchmark' }}</button>
       @if (results().length) {
         <table>

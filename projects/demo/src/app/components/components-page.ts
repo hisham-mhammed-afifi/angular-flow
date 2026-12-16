@@ -151,7 +151,7 @@ export class ToolbarEdge {
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <ng-flow [colorMode]="theme.mode()"
+    <ng-flow data-testid="flow" [colorMode]="theme.mode()"
       [(nodes)]="nodes"
       [(edges)]="edges"
       [nodeTypes]="nodeTypes"
@@ -209,7 +209,7 @@ export class ToolbarEdge {
         </div>
       </ng-flow-panel>
       <ng-flow-panel position="top-right">
-        <div class="toolbar"><span class="toolbar__stats">{{ lastEvent() || 'no events yet' }}</span></div>
+        <div class="toolbar"><span class="toolbar__stats" data-testid="last-event">{{ lastEvent() || 'no events yet' }}</span></div>
       </ng-flow-panel>
     </ng-flow>
   `,

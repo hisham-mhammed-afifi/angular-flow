@@ -29,7 +29,7 @@ const TREE: Record<string, string[]> = {
   hostDirectives: [FlowProviderDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <ng-flow [colorMode]="theme.mode()" [(nodes)]="nodes" [(edges)]="edges" (nodeClick)="toggle($event)" [nodesDraggable]="false" fitView>
+    <ng-flow data-testid="flow" [colorMode]="theme.mode()" [(nodes)]="nodes" [(edges)]="edges" (nodeClick)="toggle($event)" [nodesDraggable]="false" fitView>
       <ng-flow-background />
       <ng-flow-controls />
       <ng-flow-panel position="top-left"><div class="toolbar"><span class="toolbar__stats">Click a node with ▾ or ▸.</span></div></ng-flow-panel>

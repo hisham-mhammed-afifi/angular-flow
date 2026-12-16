@@ -54,7 +54,7 @@ export class ZoomNode {
   imports: [FlowComponent, BackgroundComponent, ControlsComponent, MiniMapComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <ng-flow [colorMode]="theme.mode()" [(nodes)]="nodes" [(edges)]="edges" [nodeTypes]="nodeTypes" [maxZoom]="3" fitView>
+    <ng-flow data-testid="flow" [colorMode]="theme.mode()" [(nodes)]="nodes" [(edges)]="edges" [nodeTypes]="nodeTypes" [maxZoom]="3" fitView>
       <ng-flow-background />
       <ng-flow-controls />
       <ng-flow-minimap />

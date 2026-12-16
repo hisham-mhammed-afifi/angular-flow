@@ -62,7 +62,7 @@ export class LimitedNodeComponent {
   `,
   template: `
     <main>
-      <ng-flow [colorMode]="theme.mode()"
+      <ng-flow data-testid="flow" [colorMode]="theme.mode()"
         [(nodes)]="nodes"
         [(edges)]="edges"
         [(viewport)]="viewport"

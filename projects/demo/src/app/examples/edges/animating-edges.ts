@@ -53,7 +53,7 @@ export class DotEdge {
   imports: [FlowComponent, BackgroundComponent, ControlsComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <ng-flow [colorMode]="theme.mode()" [(nodes)]="nodes" [(edges)]="edges" [edgeTypes]="edgeTypes" fitView>
+    <ng-flow data-testid="flow" [colorMode]="theme.mode()" [(nodes)]="nodes" [(edges)]="edges" [edgeTypes]="edgeTypes" fitView>
       <ng-flow-background />
       <ng-flow-controls />
     </ng-flow>
