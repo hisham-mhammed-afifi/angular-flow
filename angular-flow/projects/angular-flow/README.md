@@ -391,7 +391,7 @@ in. Off by default. It works like the React Flow prop:
   if you see it in a profile.
 - Static `[style]` objects on nodes are fine, but avoid creating a new `style` or `data` object for every node on each tick.
 - Measure with the demo's **Stress** page (500, 1,000 and 2,000 nodes, FPS meter and a scripted drag and pan run).
-  Numbers are in [docs/PERFORMANCE.md](../../../docs/PERFORMANCE.md).
+  Numbers are in [docs/PERFORMANCE.md](../../docs/PERFORMANCE.md).
 
 ## Server-side rendering
 

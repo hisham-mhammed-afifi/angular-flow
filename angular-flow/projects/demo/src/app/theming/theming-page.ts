@@ -22,7 +22,7 @@ type Look = 'default' | 'xy-theme' | 'utility' | 'turbo';
 @Component({
   selector: 'app-xy-theme-styles',
   template: '',
-  styleUrl: '../../../../hesh/angular-flow/src/lib/styles/xy-theme.css',
+  styleUrl: '../../../../angular-flow/src/lib/styles/xy-theme.css',
   encapsulation: ViewEncapsulation.None,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

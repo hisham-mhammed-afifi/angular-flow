@@ -14,7 +14,7 @@ npm start                          # examples site on http://localhost:4200
 
 ## Layout
 
-- `projects/hesh/angular-flow`: the library. `src/lib` is the main entry point; `layout` and `history` are secondary
+- `projects/angular-flow`: the library. `src/lib` is the main entry point; `layout` and `history` are secondary
   entry points declared in the `exports` of its `package.json`.
 - `projects/demo`: the examples site. Every feature should have an example there.
 - `e2e`: Playwright tests that drive the demo in Chromium.

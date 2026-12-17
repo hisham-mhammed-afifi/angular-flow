@@ -6,7 +6,8 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'yaml';
 
-const DIR = '.github/workflows';
+// The workflows live at the repository root, one level above this package folder.
+const DIR = '../.github/workflows';
 const errors = [];
 
 for (const file of readdirSync(DIR).filter((f) => /\.ya?ml$/.test(f))) {

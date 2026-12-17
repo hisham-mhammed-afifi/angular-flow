@@ -17,6 +17,11 @@ permissions:
 env:
   NODE_VERSION: 24
 
+defaults:
+  run:
+    # The package lives in its own folder; this repository can hold more packages next to it.
+    working-directory: angular-flow
+
 jobs:
   build:
     name: Build the demos
@@ -27,6 +32,7 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
+          cache-dependency-path: angular-flow/package-lock.json
       - run: npm ci
       - run: npm run build:lib
       - run: npx ng build demo
@@ -36,9 +42,9 @@ jobs:
         with:
           name: demo-dist
           path: |
-            dist/demo
-            dist/demo-zone
-            dist/demo-ssr
+            angular-flow/dist/demo
+            angular-flow/dist/demo-zone
+            angular-flow/dist/demo-ssr
           retention-days: 3
 
   e2e:
@@ -68,11 +74,12 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
+          cache-dependency-path: angular-flow/package-lock.json
       - run: npm ci
       - uses: actions/download-artifact@v8
         with:
           name: demo-dist
-          path: dist
+          path: angular-flow/dist
       - name: Read the Playwright version
         id: pw
         run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
@@ -93,13 +100,13 @@ jobs:
         if: always()
         with:
           name: playwright-blob-${{ matrix.blob }}
-          path: blob-report
+          path: angular-flow/blob-report
           retention-days: 7
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: playwright-results-${{ matrix.blob }}
-          path: test-results
+          path: angular-flow/test-results
           retention-days: 7
 
   perf:
@@ -115,11 +122,12 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
+          cache-dependency-path: angular-flow/package-lock.json
       - run: npm ci
       - uses: actions/download-artifact@v8
         with:
           name: demo-dist
-          path: dist
+          path: angular-flow/dist
       - run: npx playwright install --with-deps chromium
       - name: Playwright (perf, one worker)
         run: npx playwright test --project=perf
@@ -138,14 +146,14 @@ jobs:
         if: always()
         with:
           name: perf-results
-          path: perf-results
+          path: angular-flow/perf-results
           if-no-files-found: ignore
           retention-days: 30
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: playwright-results-perf
-          path: test-results
+          path: angular-flow/test-results
           retention-days: 7
 
   visual:
@@ -163,11 +171,12 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
+          cache-dependency-path: angular-flow/package-lock.json
       - run: npm ci
       - uses: actions/download-artifact@v8
         with:
           name: demo-dist
-          path: dist
+          path: angular-flow/dist
       - name: Playwright (visual)
         run: |
           if ls e2e/visual-baselines/visual/*.png >/dev/null 2>&1; then
@@ -180,14 +189,14 @@ jobs:
         if: always()
         with:
           name: visual-baselines
-          path: e2e/visual-baselines
+          path: angular-flow/e2e/visual-baselines
           if-no-files-found: ignore
           retention-days: 14
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: playwright-results-visual
-          path: test-results
+          path: angular-flow/test-results
           retention-days: 7
 
   report:
@@ -201,18 +210,19 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
+          cache-dependency-path: angular-flow/package-lock.json
       - run: npm ci
       - uses: actions/download-artifact@v8
         with:
           pattern: playwright-blob-*
-          path: all-blobs
+          path: angular-flow/all-blobs
           merge-multiple: true
       - name: Merge the shards into one HTML report
         run: npx playwright merge-reports -c playwright.merge.config.ts --reporter=html ./all-blobs
       - uses: actions/upload-artifact@v7
         with:
           name: playwright-report
-          path: playwright-report
+          path: angular-flow/playwright-report
           retention-days: 14
 
   issue:

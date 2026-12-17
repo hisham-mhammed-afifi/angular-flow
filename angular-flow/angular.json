@@ -81,6 +81,92 @@
           }
         }
       }
+    },
+    "demo": {
+      "projectType": "application",
+      "schematics": {},
+      "root": "projects/demo",
+      "sourceRoot": "projects/demo/src",
+      "prefix": "app",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:application",
+          "options": {
+            "browser": "projects/demo/src/main.ts",
+            "tsConfig": "projects/demo/tsconfig.app.json",
+            "assets": [
+              {
+                "glob": "**/*",
+                "input": "projects/demo/public"
+              }
+            ],
+            "styles": [
+              "projects/angular-flow/src/lib/styles/style.css",
+              "projects/demo/src/styles.css"
+            ],
+            "allowedCommonJsDependencies": [
+              "axe-core",
+              "elkjs"
+            ]
+          },
+          "configurations": {
+            "production": {
+              "budgets": [
+                {
+                  "type": "initial",
+                  "maximumWarning": "500kB",
+                  "maximumError": "1MB"
+                },
+                {
+                  "type": "anyComponentStyle",
+                  "maximumWarning": "8kB",
+                  "maximumError": "16kB"
+                }
+              ],
+              "outputHashing": "all"
+            },
+            "development": {
+              "optimization": false,
+              "extractLicenses": false,
+              "sourceMap": true
+            },
+            "zone": {
+              "browser": "projects/demo/src/main.zone.ts",
+              "polyfills": [
+                "zone.js"
+              ],
+              "outputPath": "dist/demo-zone"
+            },
+            "ssr": {
+              "server": "projects/demo/src/main.server.ts",
+              "outputMode": "static",
+              "outputPath": "dist/demo-ssr"
+            }
+          },
+          "defaultConfiguration": "production"
+        },
+        "serve": {
+          "builder": "@angular/build:dev-server",
+          "configurations": {
+            "production": {
+              "buildTarget": "demo:build:production"
+            },
+            "development": {
+              "buildTarget": "demo:build:development"
+            },
+            "zone": {
+              "buildTarget": "demo:build:production,zone"
+            }
+          },
+          "defaultConfiguration": "development"
+        },
+        "test": {
+          "builder": "@angular/build:unit-test",
+          "options": {
+            "polyfills": []
+          }
+        }
+      }
     }
   }
 }

@@ -1,4 +1,0 @@
-/* Angular-specific additions to the optional theme. Brand color: override `--xy-theme-primary` in your app. */
-.xy-flow__edge-label {
-  border-radius: 4px;
-}

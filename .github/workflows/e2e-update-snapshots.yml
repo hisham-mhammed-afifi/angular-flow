@@ -21,6 +21,11 @@ permissions:
 env:
   NODE_VERSION: 24
 
+defaults:
+  run:
+    # The package lives in its own folder; this repository can hold more packages next to it.
+    working-directory: angular-flow
+
 jobs:
   update:
     name: Update the baselines
@@ -37,6 +42,7 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
+          cache-dependency-path: angular-flow/package-lock.json
       - run: npm ci
       - run: npm run build:lib
       - run: npx ng build demo
@@ -51,7 +57,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: visual-baselines
-          path: e2e/visual-baselines
+          path: angular-flow/e2e/visual-baselines
           retention-days: 14
       - name: Commit the baselines
         if: inputs.commit
