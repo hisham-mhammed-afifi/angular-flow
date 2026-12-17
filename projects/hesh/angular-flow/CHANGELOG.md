@@ -1,5 +1,11 @@
 # @heshorg/angular-flow
 
+## 1.0.0-rc.1
+
+### Patch Changes
+
+- Add the repository, homepage and bugs links to the package metadata, so the npm page links to the GitHub repository. No code changes: the fixes listed in the first release candidate (node click slop, MiniMap template click, Backspace in WebKit) were already included in `1.0.0-rc.0`.
+
 ## 1.0.0-rc.0
 
 First release candidate: React Flow 13 for Angular, built on `@xyflow/system`.
