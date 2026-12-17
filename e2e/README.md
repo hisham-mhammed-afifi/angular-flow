@@ -19,6 +19,7 @@ npm run e2e:ui
 | `fixtures/flow-page.ts` | `FlowPage`: locators for nodes, edges and handles, the `drag` helper, viewport readers. |
 | `fixtures/routes.ts` | The 29 demo routes, the prerendered ones and the `@parity` routes. |
 | `fixtures/playground.ts` | `playgroundUrl(config)` and graph builders for the hidden route `/e2e/playground`. |
+| `fixtures/geometry.ts` | `nodeBoxes`, `overlaps`, `allPositions`: screen boxes and flow positions of every node, and overlap detection. |
 | `fixtures/journeys.ts` | Multi-step flows shared by several projects. |
 
 ## Projects and servers

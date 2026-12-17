@@ -408,7 +408,7 @@ export class ChatbotPage {
     };
     this.exportOpener = document.activeElement as HTMLElement | null;
     this.exported.set(
-      JSON.stringify({ nodes: this.nodes().map(strip), edges: this.edges().map(strip) }, null, 2),
+      JSON.stringify({ nodes: this.nodes().map(strip), edges: this.edges().map(strip), viewport: this.flow.getViewport() }, null, 2),
     );
     // move the focus into the dialog once it is rendered
     setTimeout(() => document.querySelector<HTMLElement>('.modal__close')?.focus());

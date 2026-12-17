@@ -500,8 +500,8 @@ The viewport is read from the DOM by default, which is the same in all builds. O
 | **1. Breadth** ✅ done | SM1–3 (29 + 3), A1–A3 (29 + 4), SSR1–2, Z1 tagging | about 70 (mostly parameterized) | 1.5 days |
 | **2. Core interaction** ✅ done | the E2E playground route; canvas C*, nodes N*, connect H*, edges E*, selection and delete S* | about 50 | 3.5 days |
 | **3. Components and plugins** ✅ done | resizer and toolbars (N7–N11), plugins P*, sub-flows G*, viewport portal | about 25 | 2 days |
-| **4. Keyboard, a11y, theming** | K4–K12, T1–T5, two-flows | about 20 | 1.5 days |
-| **5. Showcase and recipes** | chatbot B*, X*, R*, layout L*, history U*, examples §2.14 | about 35 | 3 days |
+| **4. Keyboard, a11y, theming** ✅ done | K4–K12, T1–T5, two-flows | about 20 | 1.5 days |
+| **5. Showcase and recipes** ✅ done | chatbot B*, X*, R*, layout L*, history U*, examples §2.14 | about 35 | 3 days |
 | **6. Matrix** | the firefox, webkit and mobile projects, touch M1–M6, fixing or `fixme`-ing engine differences, `e2e-nightly.yml` | about 10, plus the existing suite on 3 more engines | 2–3 days (plus any library bugs found) |
 | **7. Perf and visual** | V1–V4, visual snapshots (about 12), the container job, the snapshot-update workflow | about 18 | 1.5 days |
 | **Total** | | **about 230 new, about 245 overall** | **about 17–18 days** |
@@ -512,7 +512,7 @@ Batches 0 and 1 give the largest gain for the least work, because every route ge
 
 ## Implementation status
 
-Batches 0–3 are implemented. The playground route (§3.3 item 1) came with batches 0–1; batches 2 and 3 use it for the C*, N*, H*, E* and S* scenarios. Batches 2–3 add 86 tests (181 in total on `chromium`; flake gate `--repeat-each=5` passes, 825 runs).
+Batches 0–5 are implemented (batches 4–5 are "5–6" if you count from 1). The playground route (§3.3 item 1) came with batches 0–1; batches 2 and 3 use it for the C*, N*, H*, E* and S* scenarios. Batches 2–3 add 86 tests (181 in total on `chromium`; flake gate `--repeat-each=5` passes, 825 runs).
 
 **Deviations from this plan:**
 - **Projects are named `chromium`, `chromium-zone` and `ssr`** (§4 names), not `zoneless` / `zone`. Firefox, WebKit, mobile, `visual` and `perf` are not enabled yet (batch 6/7).
@@ -536,6 +536,19 @@ Batches 0–3 are implemented. The playground route (§3.3 item 1) came with bat
   1. Node click at a fractional pointer position (zoomed / high-DPI) counted as a drag, so the node wasn't selected: the click slop was `> 1`, now `CLICK_SLOP = 2` (`node-click.spec.ts`).
   2. A custom `ngFlowMiniMapNode` template never fired `(nodeClick)`: the template branch now has the click handler (`minimap-node-click.spec.ts`).
 - **Demo fixes:** chatbot `onConnectEnd` no longer adds a block when the drop landed on a handle that refused the connection; sub-flows `onDragStop` cleared the `drop-target` highlight on the signal while `changeParent` wrote the flow's stale copy back, so the highlight stayed after a drop (now cleared via `flow.setNodes` before `changeParent`).
+- **No `fixme`s.**
+
+**Batches 4–5: deviations and findings**
+- **Test counts:** batch 4 adds 17 tests (K4–K12 except the existing K1–K3, T1–T5, three two-flows tests; K10 and K4 are `@parity`). Batch 5 adds 28 (L1–L4, U1–U7, X1–X5, R1–R3, B1–B3, six §2.14 example tests), fewer than the plan's "about 35" because the plan's count included scenarios that earlier batches already cover (S7, S8, N11, N12, G9). 229 tests run in total across the three projects (210 on `chromium`; flake gate `--repeat-each=5`, 1050 runs, passes).
+- **K5 and K6 and K12** use the existing keyboard behaviour as is. K6 uses the playground with a 4-node chain 1200 px apart.
+- **T3 checks xy-theme.css through the CSS variable `--xy-theme-primary`** on `:root` (absent before the look is picked), not an injected `<style>` text, because the component stylesheet lives in a cascade layer.
+- **T2 uses `emulateMedia`** to flip the OS scheme without reloading.
+- **Two-flows tests** use a `FlowPage` whose root is the `flow-a` / `flow-b` wrapper, so the colour class is read from the inner `ng-flow`.
+- **X1's "Cut" step cuts the pasted (selected) pair** rather than the originals, because the pasted selection rectangle covers the originals. **X2 and X4 reach the `start` block with the keyboard or after a pan**: at the default fit it sits under the palette.
+- **U5 resizes from the bottom-left grip** (the right side of `collect-email` is under the inspector at 1400 px).
+- **R3 needed a demo change:** the chatbot "Export JSON" did not include the viewport; it now does (`flow.getViewport()`).
+- **New fixture:** `fixtures/geometry.ts` (`nodeBoxes`, `overlaps`, `allPositions`) for the layout and restore checks.
+- **Library bugs:** none found in these batches. Two patch changesets were added for the two fixes of the previous batch (`quiet-clicks-count.md`, `minimap-template-click.md`).
 - **No `fixme`s.**
 
 ## Verification (of the suite, once implemented)
