@@ -22,8 +22,8 @@ jobs:
     name: Build the demos
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
@@ -32,7 +32,7 @@ jobs:
       - run: npx ng build demo
       - run: npm run build:zone
       - run: npx ng build demo -c production,ssr
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: demo-dist
           path: |
@@ -63,20 +63,20 @@ jobs:
     env:
       E2E_DIST: '1'
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
       - run: npm ci
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: demo-dist
           path: dist
       - name: Read the Playwright version
         id: pw
         run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         id: pw-cache
         with:
           path: ~/.cache/ms-playwright
@@ -89,13 +89,13 @@ jobs:
         run: npx playwright install-deps ${{ matrix.browser }}
       - name: Playwright
         run: npx playwright test ${{ matrix.args }} --fail-on-flaky-tests
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: playwright-blob-${{ matrix.blob }}
           path: blob-report
           retention-days: 7
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: playwright-results-${{ matrix.blob }}
@@ -110,13 +110,13 @@ jobs:
     env:
       E2E_DIST: '1'
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
       - run: npm ci
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: demo-dist
           path: dist
@@ -127,19 +127,21 @@ jobs:
         if: always()
         run: |
           if [ -f perf-results/stress.json ]; then
-            echo '### Stress page (1000 nodes), loose floors' >> "$GITHUB_STEP_SUMMARY"
-            echo '| scenario | result |' >> "$GITHUB_STEP_SUMMARY"
-            echo '|---|---|' >> "$GITHUB_STEP_SUMMARY"
-            node -e "for (const r of require('./perf-results/stress.json').results) console.log('| ' + r.name + ' | ' + (r.extra ? r.worstFrameMs + ' ms' : r.avgFps + ' fps, p95 ' + r.p95FrameMs + ' ms') + ' |')" >> "$GITHUB_STEP_SUMMARY"
+            {
+              echo '### Stress page (1000 nodes), loose floors'
+              echo '| scenario | result |'
+              echo '|---|---|'
+              node -e "for (const r of require('./perf-results/stress.json').results) console.log('| ' + r.name + ' | ' + (r.extra ? r.worstFrameMs + ' ms' : r.avgFps + ' fps, p95 ' + r.p95FrameMs + ' ms') + ' |')"
+            } >> "$GITHUB_STEP_SUMMARY"
           fi
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: perf-results
           path: perf-results
           if-no-files-found: ignore
           retention-days: 30
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: playwright-results-perf
@@ -156,13 +158,13 @@ jobs:
       E2E_DIST: '1'
       HOME: /root
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
       - run: npm ci
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: demo-dist
           path: dist
@@ -174,14 +176,14 @@ jobs:
             echo '::warning::No visual baselines are committed yet: creating them now (see the visual-baselines artifact).'
             npx playwright test --project=visual --update-snapshots=missing
           fi
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: visual-baselines
           path: e2e/visual-baselines
           if-no-files-found: ignore
           retention-days: 14
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: playwright-results-visual
@@ -194,20 +196,20 @@ jobs:
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
       - run: npm ci
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: playwright-blob-*
           path: all-blobs
           merge-multiple: true
       - name: Merge the shards into one HTML report
-        run: npx playwright merge-reports --reporter=html ./all-blobs
-      - uses: actions/upload-artifact@v4
+        run: npx playwright merge-reports -c playwright.merge.config.ts --reporter=html ./all-blobs
+      - uses: actions/upload-artifact@v7
         with:
           name: playwright-report
           path: playwright-report
@@ -221,7 +223,7 @@ jobs:
     permissions:
       issues: write
     steps:
-      - uses: actions/github-script@v7
+      - uses: actions/github-script@v9
         with:
           script: |
             const title = 'E2E nightly is failing';
