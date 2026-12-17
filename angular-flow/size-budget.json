@@ -1,0 +1,8 @@
+{
+  "_comment": "Gzipped bytes (level 9) of each library bundle. About 12% above the size measured for 1.0.0-rc.0. Checked by scripts/check-size.mjs.",
+  "gzipBytes": {
+    "heshorg-angular-flow.mjs": 52000,
+    "heshorg-angular-flow-layout.mjs": 2400,
+    "heshorg-angular-flow-history.mjs": 1900
+  }
+}

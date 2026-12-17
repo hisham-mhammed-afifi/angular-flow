@@ -1,0 +1,86 @@
+{
+  "$schema": "./node_modules/@angular/cli/lib/config/schema.json",
+  "version": 1,
+  "cli": {
+    "packageManager": "npm"
+  },
+  "newProjectRoot": "projects",
+  "projects": {
+    "@heshorg/angular-flow": {
+      "projectType": "library",
+      "root": "projects/angular-flow",
+      "sourceRoot": "projects/angular-flow",
+      "prefix": "ng-flow",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:library",
+          "options": {
+            "tsConfig": "projects/angular-flow/tsconfig.lib.json",
+            "outputPath": "dist/angular-flow",
+            "assets": [
+              {
+                "glob": "{style,base,xy-theme}.css",
+                "input": "projects/angular-flow/src/lib/styles",
+                "output": "styles"
+              },
+              {
+                "glob": "README.md",
+                "input": "projects/angular-flow",
+                "output": "."
+              },
+              {
+                "glob": "LICENSE",
+                "input": "projects/angular-flow",
+                "output": "."
+              },
+              {
+                "glob": "CHANGELOG.md",
+                "input": "projects/angular-flow",
+                "output": "."
+              }
+            ],
+            "allowedNonPeerDependencies": [
+              "@xyflow/system"
+            ]
+          },
+          "configurations": {
+            "production": {},
+            "development": {
+              "compilationMode": "full",
+              "declarationMap": true
+            }
+          },
+          "defaultConfiguration": "production"
+        },
+        "test": {
+          "builder": "@angular/build:unit-test",
+          "options": {
+            "tsConfig": "projects/angular-flow/tsconfig.spec.json",
+            "coverageInclude": [
+              "projects/angular-flow/**/*.ts"
+            ],
+            "coverageExclude": [
+              "**/*.spec.ts",
+              "**/testing/**",
+              "**/public-api.ts",
+              "**/index.ts"
+            ],
+            "coverageReporters": [
+              "text-summary",
+              "html",
+              "lcov",
+              "json-summary"
+            ],
+            "polyfills": [],
+            "coverageThresholds": {
+              "statements": 80,
+              "branches": 74,
+              "functions": 74,
+              "lines": 82
+            }
+          }
+        }
+      }
+    }
+  }
+}
