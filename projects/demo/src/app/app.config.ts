@@ -1,6 +1,6 @@
 import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/core';
 import { provideRouter } from '@angular/router';
-import { registerLayoutEngine } from '@hesh/angular-flow/layout';
+import { registerLayoutEngine } from '@heshorg/angular-flow/layout';
 
 import { routes } from './app.routes';
 

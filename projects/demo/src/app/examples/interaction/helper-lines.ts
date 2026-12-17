@@ -8,7 +8,7 @@ import {
   ViewportPortalComponent,
   type Node,
   type NodeChange,
-} from '@hesh/angular-flow';
+} from '@heshorg/angular-flow';
 
 import { snapDraggedNode, type HelperLines, type SnapState } from '../../shared/helper-lines';
 import { ThemeService } from '../../theme.service';

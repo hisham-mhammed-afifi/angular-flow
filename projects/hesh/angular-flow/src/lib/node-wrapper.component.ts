@@ -110,7 +110,7 @@ export class NodeWrapperComponent {
     if (!component) {
       if (this.template()) return DefaultNodeComponent;
       const message = errorMessages['error003'](type);
-      console.warn(`[@hesh/angular-flow] ${message} Using fallback type "default".`);
+      console.warn(`[@heshorg/angular-flow] ${message} Using fallback type "default".`);
       queueMicrotask(() => this.store.onError('003', message));
       return DefaultNodeComponent;
     }

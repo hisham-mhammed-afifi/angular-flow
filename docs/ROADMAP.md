@@ -1,4 +1,4 @@
-# @hesh/angular-flow roadmap
+# @heshorg/angular-flow roadmap
 
 Goal: feature parity with **React Flow 13** (`@xyflow/react` 13.1.0), with an Angular-native API
 (signals, standalone components, zoneless, OnPush).
@@ -343,9 +343,9 @@ useful for a **chatbot builder** come first (★).
 - whiteboard (lasso, rectangle, eraser, freehand): large and mostly app code.
 
 Add-ons. They stay out of the core package like in React Flow; the core has no dependency on dagre or ELK:
-- ✅ `@hesh/angular-flow/layout`: `autoLayout(nodes, edges, { engine: 'dagre' | 'elk', direction })`. `@dagrejs/dagre` and `elkjs` are
+- ✅ `@heshorg/angular-flow/layout`: `autoLayout(nodes, edges, { engine: 'dagre' | 'elk', direction })`. `@dagrejs/dagre` and `elkjs` are
   optional peer dependencies, loaded lazily through `registerLayoutEngine`.
-- ✅ `@hesh/angular-flow/history`: `withHistory(flow)`, built on the `nodes` / `edges` signals.
+- ✅ `@heshorg/angular-flow/history`: `withHistory(flow)`, built on the `nodes` / `edges` signals.
 - ✅ Recipes (demo code, documented in the README): copy/paste, context menu, helper lines, delete middle node.
 - ✅ Chatbot builder: undo/redo (Ctrl+Z, Ctrl+Y), copy/paste, node, selection and pane context menus, dagre auto-layout, and
   joining the neighbours of a deleted block.
@@ -382,7 +382,7 @@ on the `next` tag.
 | CI | ✅ `.github/workflows/ci.yml`: build (library, demo, zone.js demo, `npm pack --dry-run`), tests with coverage, e2e, bundle size budget (`size-budget.json`), SSR smoke test, workflow lint | S |
 | Docs site | ✅ the demo is the examples site; `pages.yml` builds it with a base href and deploys it to GitHub Pages. API pages are the library README and the shipped types (a generated API reference is not included) | M |
 | Compatibility | ✅ peers `@angular/*` `^22.0.0`; real SSR smoke test (`ng build demo -c production,ssr` + `scripts/ssr-smoke.mjs`); zone.js and zoneless both tested; how to extend the matrix in [COMPATIBILITY.md](COMPATIBILITY.md) | S |
-| Release | ✅ changesets (pre-release mode, tag `rc`), `release.yml` publishes from CI with npm provenance (`scripts/publish.mjs`), complete library `package.json` (repository, homepage, files, sideEffects, publishConfig). ⏳ left to the maintainer: check the `@hesh` scope, create the repository, add the npm auth, `npm publish` | S |
+| Release | ✅ changesets (pre-release mode, tag `rc`), `release.yml` publishes from CI with npm provenance (`scripts/publish.mjs`), complete library `package.json` (repository, homepage, files, sideEffects, publishConfig). ⏳ left to the maintainer: check the `@heshorg` scope, create the repository, add the npm auth, `npm publish` | S |
 
 
 ---

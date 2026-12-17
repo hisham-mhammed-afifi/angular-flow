@@ -14,7 +14,7 @@ import {
   type Edge,
   type Node,
   type Viewport,
-} from '@hesh/angular-flow';
+} from '@heshorg/angular-flow';
 
 import { ThemeService } from '../theme.service';
 

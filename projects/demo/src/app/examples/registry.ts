@@ -88,7 +88,7 @@ export const EXAMPLES: ExampleEntry[] = [
   alias('Interaction', '★ Validation', 'isValidConnection: no self-loops, one link per source handle.', 'chatbot', 'chatbot/chatbot-page.ts', 'Chatbot builder'),
   ex('Interaction', 'prevent-cycles', '★ Prevent cycles', 'Refuses a connection that would close a loop, using getOutgoers.', () => import('./interaction/prevent-cycles').then((m) => m.PreventCyclesExample)),
   alias('Interaction', '★ Save and restore', 'Save nodes, edges and viewport with toObject() and put them back.', 'chatbot', 'chatbot/chatbot-page.ts', 'Chatbot builder'),
-  ex('Interaction', 'undo-redo', '★ Undo / redo', 'withHistory from @hesh/angular-flow/history, with Ctrl+Z and Ctrl+Y.', () => import('./interaction/undo-redo').then((m) => m.UndoRedoExample)),
+  ex('Interaction', 'undo-redo', '★ Undo / redo', 'withHistory from @heshorg/angular-flow/history, with Ctrl+Z and Ctrl+Y.', () => import('./interaction/undo-redo').then((m) => m.UndoRedoExample)),
   ex('Interaction', 'copy-paste', '★ Copy / paste', 'Copy, cut and paste selected nodes and the edges between them (a recipe).', () => import('./interaction/copy-paste').then((m) => m.CopyPasteExample)),
   ex('Interaction', 'context-menu', '★ Context menu', 'Right-click a node, an edge or the canvas.', () => import('./interaction/context-menu').then((m) => m.ContextMenuExample)),
   ex('Interaction', 'computing-flows', 'Computing flows', 'Number nodes feed a sum node: data flows along the edges with injectNodesData.', () => import('./interaction/computing-flows').then((m) => m.ComputingFlowsExample)),

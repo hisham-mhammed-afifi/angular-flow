@@ -161,7 +161,7 @@ export class EdgeWrapperComponent {
     if (!component) {
       if (this.template()) return BezierEdgeComponent;
       const message = errorMessages['error011'](type);
-      console.warn(`[@hesh/angular-flow] ${message} Using fallback type "default".`);
+      console.warn(`[@heshorg/angular-flow] ${message} Using fallback type "default".`);
       queueMicrotask(() => this.store.onError('011', message));
       return BezierEdgeComponent;
     }

@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { FlowService, injectNodes } from '@hesh/angular-flow';
+import { FlowService, injectNodes } from '@heshorg/angular-flow';
 
 import { chatAriaLabel, type ChatNode, type ChatNodeData } from './chatbot-nodes';
 

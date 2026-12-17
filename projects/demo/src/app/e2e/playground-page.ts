@@ -11,7 +11,7 @@ import {
   type Node,
   type SnapGrid,
   type Viewport,
-} from '@hesh/angular-flow';
+} from '@heshorg/angular-flow';
 
 import { ThemeService } from '../theme.service';
 

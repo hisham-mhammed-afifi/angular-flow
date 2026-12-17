@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for helping with `@hesh/angular-flow`.
+Thanks for helping with `@heshorg/angular-flow`.
 
 ## Setup
 

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { FlowService, injectNodes } from '@hesh/angular-flow';
+import { FlowService, injectNodes } from '@heshorg/angular-flow';
 
-import type { Edge } from '@hesh/angular-flow';
+import type { Edge } from '@heshorg/angular-flow';
 
 import { paletteItems, withAriaLabel, type ChatNode } from './chatbot-nodes';
 

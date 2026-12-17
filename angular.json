@@ -6,7 +6,7 @@
   },
   "newProjectRoot": "projects",
   "projects": {
-    "@hesh/angular-flow": {
+    "@heshorg/angular-flow": {
       "projectType": "library",
       "root": "projects/hesh/angular-flow",
       "sourceRoot": "projects/hesh/angular-flow",

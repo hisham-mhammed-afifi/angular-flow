@@ -11,8 +11,8 @@ import {
   type Edge,
   type Node,
   type NodeTypes,
-} from '@hesh/angular-flow';
-import { autoLayout } from '@hesh/angular-flow/layout';
+} from '@heshorg/angular-flow';
+import { autoLayout } from '@heshorg/angular-flow/layout';
 
 import { ThemeService } from '../../theme.service';
 

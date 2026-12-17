@@ -1,8 +1,8 @@
-# E2E test plan: @hesh/angular-flow and its examples site
+# E2E test plan: @heshorg/angular-flow and its examples site
 
 ## Context
 
-`@hesh/angular-flow` 1.0.0-rc.0 has finished roadmap phases 0–9 and has 226 Vitest specs, but only **16 Playwright tests**. They cover the basic page, the chatbot palette and history, three keyboard cases, one reconnect, and one zone.js run, all in Chromium only.
+`@heshorg/angular-flow` 1.0.0-rc.0 has finished roadmap phases 0–9 and has 226 Vitest specs, but only **16 Playwright tests**. They cover the basic page, the chatbot palette and history, three keyboard cases, one reconnect, and one zone.js run, all in Chromium only.
 
 Many features have no browser-level check at all:
 - The example routes beyond `/basic`, `/chatbot` and `/events`. There are 29 routes; 26 have no test.

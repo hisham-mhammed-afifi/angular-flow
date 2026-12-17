@@ -9,7 +9,7 @@ import {
   type DeleteEvent,
   type Edge,
   type Node,
-} from '@hesh/angular-flow';
+} from '@heshorg/angular-flow';
 
 import { bridgeDeletedNodes } from '../../shared/reconnect-around';
 import { ThemeService } from '../../theme.service';

@@ -12,7 +12,7 @@ import {
   type EdgeTypes,
   type Node,
   type NodeTypes,
-} from '@hesh/angular-flow';
+} from '@heshorg/angular-flow';
 
 import { ThemeService } from '../theme.service';
 

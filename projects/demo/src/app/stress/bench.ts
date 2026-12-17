@@ -1,4 +1,4 @@
-import type { FlowService, Node } from '@hesh/angular-flow';
+import type { FlowService, Node } from '@heshorg/angular-flow';
 
 export interface BenchResult {
   name: string;

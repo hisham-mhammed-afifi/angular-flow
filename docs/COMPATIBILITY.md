@@ -10,7 +10,7 @@
 | Browsers | evergreen (Chromium is tested) | Playwright |
 
 `peerDependencies` of the published package: `@angular/core` and `@angular/common` `^22.0.0`; `@dagrejs/dagre` and
-`elkjs` are optional peers, only for `@hesh/angular-flow/layout`. The library imports nothing else from Angular
+`elkjs` are optional peers, only for `@heshorg/angular-flow/layout`. The library imports nothing else from Angular
 (no `rxjs`, no `@angular/platform-browser`).
 
 ## Zoneless and zone.js
@@ -67,10 +67,10 @@ When Angular 23 ships:
 
 ## One-time repository setup (maintainers)
 
-1. npm: the `@hesh` scope must belong to your user or organization (`npm org ls hesh`, or create it on npmjs.com).
+1. npm: the `@heshorg` scope must belong to your user or organization (`npm org ls heshorg`, or create it on npmjs.com).
 2. GitHub: create the repository, replace the placeholders (`GITHUB_OWNER`, `REPO_NAME`, `<AUTHOR>`, see the list in
    the release notes) and push `main`.
 3. Settings > Pages > Source: **GitHub Actions** (for `pages.yml`).
-4. npm authentication for `release.yml`: configure a **trusted publisher** for `@hesh/angular-flow` on npmjs.com
+4. npm authentication for `release.yml`: configure a **trusted publisher** for `@heshorg/angular-flow` on npmjs.com
    (repository, workflow `release.yml`), or add a granular automation token as the repository secret `NPM_TOKEN`.
 5. Settings > Actions > General > Workflow permissions: allow GitHub Actions to create pull requests (changesets).

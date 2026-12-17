@@ -1,4 +1,4 @@
-import type { Edge, Node } from '@hesh/angular-flow';
+import type { Edge, Node } from '@heshorg/angular-flow';
 
 export type LayoutEngine = 'dagre' | 'elk';
 export type LayoutDirection = 'TB' | 'BT' | 'LR' | 'RL';

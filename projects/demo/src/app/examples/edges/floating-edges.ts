@@ -14,7 +14,7 @@ import {
   type Node,
   type Rect,
   type XYPosition,
-} from '@hesh/angular-flow';
+} from '@heshorg/angular-flow';
 
 import { ThemeService } from '../../theme.service';
 

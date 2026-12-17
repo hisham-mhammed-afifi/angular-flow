@@ -1,6 +1,6 @@
 import { DOCUMENT } from '@angular/common';
 import { DestroyRef, Injector, assertInInjectionContext, computed, effect, inject, signal, untracked, type Signal } from '@angular/core';
-import type { Edge, Node } from '@hesh/angular-flow';
+import type { Edge, Node } from '@heshorg/angular-flow';
 
 /** What `withHistory` needs: `FlowService` fits, and so does any object with these four members. */
 export interface HistorySource {

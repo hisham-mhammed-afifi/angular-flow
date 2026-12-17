@@ -1,5 +1,5 @@
 /*
- * Public API of @hesh/angular-flow
+ * Public API of @heshorg/angular-flow
  */
 
 // main component and API

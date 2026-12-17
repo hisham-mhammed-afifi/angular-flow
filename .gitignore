@@ -49,3 +49,7 @@ Thumbs.db
 /blob-report
 /perf-results
 /.angular
+
+# Local AI and tool state
+/.claude
+/.playwright-mcp

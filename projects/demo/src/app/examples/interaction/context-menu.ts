@@ -9,7 +9,7 @@ import {
   type EdgeMouseEvent,
   type Node,
   type NodeMouseEvent,
-} from '@hesh/angular-flow';
+} from '@heshorg/angular-flow';
 
 import { createFlowClipboard } from '../../shared/clipboard';
 import { ContextMenu, type ContextMenuState } from '../../shared/context-menu';

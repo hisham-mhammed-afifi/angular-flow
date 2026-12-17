@@ -19,9 +19,9 @@ import {
   type ReconnectEndEvent,
   type ReconnectStartEvent,
   type SelectionContextMenuEvent,
-} from '@hesh/angular-flow';
-import { withHistory } from '@hesh/angular-flow/history';
-import { autoLayout } from '@hesh/angular-flow/layout';
+} from '@heshorg/angular-flow';
+import { withHistory } from '@heshorg/angular-flow/history';
+import { autoLayout } from '@heshorg/angular-flow/layout';
 
 import { bindClipboardKeys, createFlowClipboard } from '../shared/clipboard';
 import { ContextMenu, type ContextMenuState } from '../shared/context-menu';

@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import type { Edge, Node } from '@hesh/angular-flow';
+import type { Edge, Node } from '@heshorg/angular-flow';
 
 // Types only: the page itself lives in the demo and is not importable from here without Angular.
 export interface PlaygroundConfig {

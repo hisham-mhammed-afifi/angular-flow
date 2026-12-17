@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
-import { FlowService, HandleComponent, NodeResizerComponent, type Node } from '@hesh/angular-flow';
+import { FlowService, HandleComponent, NodeResizerComponent, type Node } from '@heshorg/angular-flow';
 
 export interface ChatButton {
   id: string;

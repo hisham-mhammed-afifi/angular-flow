@@ -11,7 +11,7 @@ const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 
 const dryRun = process.argv.includes('--dry-run');
 const prerelease = version.includes('-');
-// A pre-release goes to `next`, so `npm install @hesh/angular-flow` keeps giving the last stable version.
+// A pre-release goes to `next`, so `npm install @heshorg/angular-flow` keeps giving the last stable version.
 const tag = prerelease ? 'next' : 'latest';
 
 const existing = spawnSync(npm, ['view', `${name}@${version}`, 'version'], { encoding: 'utf8', shell: process.platform === 'win32' });

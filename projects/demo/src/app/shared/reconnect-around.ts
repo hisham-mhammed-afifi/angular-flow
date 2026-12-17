@@ -1,4 +1,4 @@
-import type { Edge, Node } from '@hesh/angular-flow';
+import type { Edge, Node } from '@heshorg/angular-flow';
 
 /**
  * "Delete middle node": the edges that make up for the nodes that were just deleted, so that a chain stays connected.

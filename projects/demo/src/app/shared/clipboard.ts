@@ -1,6 +1,6 @@
 import { DOCUMENT } from '@angular/common';
 import { DestroyRef, computed, inject, signal, type Signal } from '@angular/core';
-import type { Edge, FlowService, Node, XYPosition } from '@hesh/angular-flow';
+import type { Edge, FlowService, Node, XYPosition } from '@heshorg/angular-flow';
 
 /**
  * Copy, cut and paste for selected nodes and the edges between them. This is a recipe, not part of the library:

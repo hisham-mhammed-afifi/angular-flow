@@ -9,8 +9,8 @@ import {
   injectNodesInitialized,
   type Edge,
   type Node,
-} from '@hesh/angular-flow';
-import { autoLayout, type LayoutDirection } from '@hesh/angular-flow/layout';
+} from '@heshorg/angular-flow';
+import { autoLayout, type LayoutDirection } from '@heshorg/angular-flow/layout';
 
 import { ThemeService } from '../../theme.service';
 

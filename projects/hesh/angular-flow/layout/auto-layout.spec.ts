@@ -1,4 +1,4 @@
-import type { Edge, Node } from '@hesh/angular-flow';
+import type { Edge, Node } from '@heshorg/angular-flow';
 
 import { autoLayout, registerLayoutEngine } from './auto-layout';
 

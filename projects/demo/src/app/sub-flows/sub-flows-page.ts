@@ -14,7 +14,7 @@ import {
   type NodeDragEvent,
   type NodeTypes,
   type ZIndexMode,
-} from '@hesh/angular-flow';
+} from '@heshorg/angular-flow';
 
 import { ThemeService } from '../theme.service';
 

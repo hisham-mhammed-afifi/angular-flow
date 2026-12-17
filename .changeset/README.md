@@ -1,6 +1,6 @@
 # Changesets
 
-Every change that users of `@hesh/angular-flow` can notice needs a changeset:
+Every change that users of `@heshorg/angular-flow` can notice needs a changeset:
 
 ```powershell
 npm run changeset

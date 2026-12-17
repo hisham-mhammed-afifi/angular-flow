@@ -6,7 +6,7 @@ import {
   MarkerType,
   type Edge,
   type Node,
-} from '@hesh/angular-flow';
+} from '@heshorg/angular-flow';
 
 import { ThemeService } from '../../theme.service';
 

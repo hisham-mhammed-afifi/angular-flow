@@ -1,33 +1,32 @@
-# @hesh/angular-flow
+# @heshorg/angular-flow
 
 Node-based editors and interactive diagrams for Angular, with a React Flow-style API.
 Built on [`@xyflow/system`](https://www.npmjs.com/package/@xyflow/system), the same core that powers React Flow and Svelte Flow, so dragging, zooming and connecting behave the same way.
 
 Requires Angular 22+. Works zoneless (and with zone.js), uses signals and standalone components, renders on the server.
 
-**Docs and live examples:** https://GITHUB_OWNER.github.io/REPO_NAME/ (the examples site, one page per feature, with the source path of each).
 The full API is described in this README and in the types shipped with the package.
 
 ## Install
 
 ```bash
-npm install @hesh/angular-flow
+npm install @heshorg/angular-flow
 ```
 
 The first release is a release candidate, published on the `next` tag until `1.0.0`:
-`npm install @hesh/angular-flow@next`.
+`npm install @heshorg/angular-flow@next`.
 
 Add the stylesheet to `angular.json` (or `@import` it in your global styles):
 
 ```json
-"styles": ["node_modules/@hesh/angular-flow/styles/style.css", "src/styles.css"]
+"styles": ["node_modules/@heshorg/angular-flow/styles/style.css", "src/styles.css"]
 ```
 
 ## Quick start
 
 ```ts
 import { Component, signal } from '@angular/core';
-import { FlowComponent, BackgroundComponent, ControlsComponent, MiniMapComponent, type Node, type Edge } from '@hesh/angular-flow';
+import { FlowComponent, BackgroundComponent, ControlsComponent, MiniMapComponent, type Node, type Edge } from '@heshorg/angular-flow';
 
 @Component({
   selector: 'app-root',
@@ -411,14 +410,14 @@ app already defined is never changed, and nothing is added on the server.
 
 | Import | What it is |
 |---|---|
-| `@hesh/angular-flow/styles/style.css` | The full stylesheet: structure plus the default look. Use this one by default. |
-| `@hesh/angular-flow/styles/base.css` | Structure and a minimal look, no theme. For fully custom designs. |
-| `@hesh/angular-flow/styles/xy-theme.css` | Optional React Flow 13 theme (rounded nodes, soft shadows, accent color). Import it **after** `style.css`. |
+| `@heshorg/angular-flow/styles/style.css` | The full stylesheet: structure plus the default look. Use this one by default. |
+| `@heshorg/angular-flow/styles/base.css` | Structure and a minimal look, no theme. For fully custom designs. |
+| `@heshorg/angular-flow/styles/xy-theme.css` | Optional React Flow 13 theme (rounded nodes, soft shadows, accent color). Import it **after** `style.css`. |
 
 ```json
 "styles": [
-  "node_modules/@hesh/angular-flow/styles/style.css",
-  "node_modules/@hesh/angular-flow/styles/xy-theme.css",
+  "node_modules/@heshorg/angular-flow/styles/style.css",
+  "node_modules/@heshorg/angular-flow/styles/xy-theme.css",
   "src/styles.css"
 ]
 ```
@@ -454,7 +453,7 @@ Tailwind-style utility classes and a "turbo flow" look.
 Optional pieces with their own entry points. They are not part of the core bundle and the core package never depends on
 their libraries.
 
-### Auto-layout: `@hesh/angular-flow/layout`
+### Auto-layout: `@heshorg/angular-flow/layout`
 
 Arranges nodes with [dagre](https://www.npmjs.com/package/@dagrejs/dagre) or [ELK](https://www.npmjs.com/package/elkjs).
 Both are **optional peer dependencies**: install the one you use.
@@ -467,14 +466,14 @@ Tell the add-on how to load an engine once, at startup. You write the `import()`
 you installed and puts it in its own lazy chunk (it is downloaded the first time `autoLayout` runs):
 
 ```ts
-import { registerLayoutEngine } from '@hesh/angular-flow/layout';
+import { registerLayoutEngine } from '@heshorg/angular-flow/layout';
 
 registerLayoutEngine('dagre', () => import('@dagrejs/dagre'));
 registerLayoutEngine('elk', () => import('elkjs/lib/elk.bundled.js'));
 ```
 
 ```ts
-import { autoLayout } from '@hesh/angular-flow/layout';
+import { autoLayout } from '@heshorg/angular-flow/layout';
 
 async arrange() {
   const nodes = await autoLayout(this.flow.getNodes(), this.flow.getEdges(), { engine: 'dagre', direction: 'LR' });
@@ -501,10 +500,10 @@ an edge to its group. Hidden nodes are left alone. Measure first: call it once `
 or pass `defaultSize`. See the demo's "Dagre auto-layout", "ELK, multiple handles" and "Expand / collapse" examples and
 the chatbot builder's **Auto-layout** button.
 
-### Undo and redo: `@hesh/angular-flow/history`
+### Undo and redo: `@heshorg/angular-flow/history`
 
 ```ts
-import { withHistory } from '@hesh/angular-flow/history';
+import { withHistory } from '@heshorg/angular-flow/history';
 
 @Component({ hostDirectives: [FlowProviderDirective], ... })
 class Editor {
@@ -554,16 +553,7 @@ roadmap, with a short description and the path of its source.
 | Angular | `^22.0.0` (`@angular/core`, `@angular/common`) |
 | Change detection | zoneless (default in Angular 22) and zone.js: both are tested |
 | Server-side rendering | yes: the flow renders its nodes and edges on the server, listeners start in the browser |
-| Optional peers | `@dagrejs/dagre` or `elkjs`, only for `@hesh/angular-flow/layout` |
-
-See [docs/COMPATIBILITY.md](https://github.com/GITHUB_OWNER/REPO_NAME/blob/main/docs/COMPATIBILITY.md) for how it is tested and how the supported Angular range is extended.
-
-## Contributing
-
-Bug reports and pull requests are welcome at https://github.com/GITHUB_OWNER/REPO_NAME. Clone the repository, run
-`npm ci` and `npm start` for the examples site, `npm run test:coverage` for the unit tests and `npm run e2e` for the
-browser tests. Add a changeset (`npm run changeset`) to every pull request that changes behaviour. The full guide is
-[CONTRIBUTING.md](https://github.com/GITHUB_OWNER/REPO_NAME/blob/main/CONTRIBUTING.md).
+| Optional peers | `@dagrejs/dagre` or `elkjs`, only for `@heshorg/angular-flow/layout` |
 
 ## License
 

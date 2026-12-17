@@ -8,7 +8,7 @@ import {
   PanelComponent,
   type Node,
   type NodeDragEvent,
-} from '@hesh/angular-flow';
+} from '@heshorg/angular-flow';
 
 import { ThemeService } from '../../theme.service';
 

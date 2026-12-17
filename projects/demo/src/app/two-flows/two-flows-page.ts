@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, signal, inject } from '@angular/core';
-import { BackgroundComponent, FlowComponent, type Edge, type Node } from '@hesh/angular-flow';
+import { BackgroundComponent, FlowComponent, type Edge, type Node } from '@heshorg/angular-flow';
 
 import { ThemeService } from '../theme.service';
 

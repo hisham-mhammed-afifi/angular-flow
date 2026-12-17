@@ -1,4 +1,4 @@
-import type { Edge, Node, NodeChange } from '@hesh/angular-flow';
+import type { Edge, Node, NodeChange } from '@heshorg/angular-flow';
 
 import { snapDraggedNode, type SnapState } from './helper-lines';
 import { bridgeDeletedNodes } from './reconnect-around';

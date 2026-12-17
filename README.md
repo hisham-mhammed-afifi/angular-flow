@@ -1,26 +1,26 @@
 # angular-packages
 
-The workspace of **[`@hesh/angular-flow`](projects/hesh/angular-flow/README.md)**: node-based editors and interactive
+The workspace of **[`@heshorg/angular-flow`](projects/hesh/angular-flow/README.md)**: node-based editors and interactive
 diagrams for Angular, with a React Flow 13 style API. It wraps [`@xyflow/system`](https://www.npmjs.com/package/@xyflow/system)
 (the core of React Flow and Svelte Flow) and uses signals, standalone components, OnPush and works zoneless.
 
 ## Install
 
 ```bash
-npm install @hesh/angular-flow          # 1.0.0-rc.*: use @hesh/angular-flow@next until 1.0.0
+npm install @heshorg/angular-flow          # 1.0.0-rc.*: use @heshorg/angular-flow@next until 1.0.0
 ```
 
 Add the stylesheet to `angular.json`:
 
 ```json
-"styles": ["node_modules/@hesh/angular-flow/styles/style.css", "src/styles.css"]
+"styles": ["node_modules/@heshorg/angular-flow/styles/style.css", "src/styles.css"]
 ```
 
 ## Quick start
 
 ```ts
 import { Component, signal } from '@angular/core';
-import { FlowComponent, BackgroundComponent, ControlsComponent, type Node, type Edge } from '@hesh/angular-flow';
+import { FlowComponent, BackgroundComponent, ControlsComponent, type Node, type Edge } from '@heshorg/angular-flow';
 
 @Component({
   selector: 'app-root',
@@ -55,7 +55,7 @@ export class App {
 
 | Path | What |
 |---|---|
-| `projects/hesh/angular-flow` | the library (`@hesh/angular-flow`, with `/layout` and `/history` entry points) |
+| `projects/hesh/angular-flow` | the library (`@heshorg/angular-flow`, with `/layout` and `/history` entry points) |
 | `projects/demo` | the examples site, also the target of the e2e tests |
 | `e2e` | Playwright tests |
 | `scripts` | build and release helpers (CSS build, coverage floors, size budget, SSR smoke test, publish) |

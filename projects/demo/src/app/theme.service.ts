@@ -1,6 +1,6 @@
 import { DOCUMENT } from '@angular/common';
 import { Injectable, effect, inject, signal } from '@angular/core';
-import type { ColorMode } from '@hesh/angular-flow';
+import type { ColorMode } from '@heshorg/angular-flow';
 
 const KEY = 'demo-color-mode';
 const MODES: ColorMode[] = ['light', 'dark', 'system'];

@@ -23,7 +23,7 @@ import {
   type Node,
   type NodeChange,
   type NodeDragEvent,
-} from '@hesh/angular-flow';
+} from '@heshorg/angular-flow';
 
 import { ThemeService } from '../theme.service';
 

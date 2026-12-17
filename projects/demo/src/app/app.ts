@@ -13,7 +13,7 @@ import { ThemeService } from './theme.service';
   template: `
     <header class="topbar">
       <button type="button" class="topbar__menu" aria-label="Toggle the example list" [attr.aria-expanded]="navOpen()" (click)="navOpen.set(!navOpen())">☰</button>
-      <span class="topbar__logo">@hesh/angular-flow</span>
+      <span class="topbar__logo">@heshorg/angular-flow</span>
       <span class="topbar__sub">Examples</span>
       <div class="segmented topbar__theme" role="group" aria-label="Color mode">
         @for (m of theme.modes; track m) {

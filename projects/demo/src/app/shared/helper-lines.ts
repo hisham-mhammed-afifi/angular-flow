@@ -1,4 +1,4 @@
-import type { Node, NodeChange, XYPosition } from '@hesh/angular-flow';
+import type { Node, NodeChange, XYPosition } from '@heshorg/angular-flow';
 
 /**
  * Helper lines: while one node is dragged, it snaps to the edges and centers of the other nodes when it is closer than

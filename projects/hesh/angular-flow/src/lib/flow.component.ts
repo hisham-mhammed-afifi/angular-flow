@@ -605,14 +605,14 @@ export class FlowComponent implements FlowProps, OnInit {
     const defaultEdges = this.defaultEdges();
     if (defaultNodes) {
       if (this.nodes().length) {
-        console.warn('[@hesh/angular-flow] Both [nodes] and [defaultNodes] are set. [defaultNodes] is ignored.');
+        console.warn('[@heshorg/angular-flow] Both [nodes] and [defaultNodes] are set. [defaultNodes] is ignored.');
       } else {
         this.nodes.set(defaultNodes);
       }
     }
     if (defaultEdges) {
       if (this.edges().length) {
-        console.warn('[@hesh/angular-flow] Both [edges] and [defaultEdges] are set. [defaultEdges] is ignored.');
+        console.warn('[@heshorg/angular-flow] Both [edges] and [defaultEdges] are set. [defaultEdges] is ignored.');
       } else {
         this.edges.set(defaultEdges);
       }
@@ -830,7 +830,7 @@ function flowStoreFactory(): FlowStore {
   const parent = inject(FlowStore, { optional: true, skipSelf: true });
   if (parent?.shared) {
     if (!parent.isAttached) return parent;
-    console.warn('[@hesh/angular-flow] An ngFlowProvider supports one <ng-flow>. This flow uses its own state.');
+    console.warn('[@heshorg/angular-flow] An ngFlowProvider supports one <ng-flow>. This flow uses its own state.');
   }
   return new FlowStore();
 }

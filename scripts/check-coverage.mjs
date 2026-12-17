@@ -2,7 +2,7 @@
 // Reads the json-summary report written by `ng test --coverage`.
 import { readFileSync } from 'node:fs';
 
-const REPORT = 'coverage/@hesh/angular-flow/coverage-summary.json';
+const REPORT = 'coverage/@heshorg/angular-flow/coverage-summary.json';
 const FLOORS = {
   'src/lib/flow-store.ts': 80,
   'src/lib/flow.service.ts': 80,

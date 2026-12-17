@@ -2,7 +2,7 @@
   "mode": "pre",
   "tag": "rc",
   "initialVersions": {
-    "@hesh/angular-flow": "1.0.0-rc.0"
+    "@heshorg/angular-flow": "1.0.0-rc.0"
   },
   "changesets": []
 }

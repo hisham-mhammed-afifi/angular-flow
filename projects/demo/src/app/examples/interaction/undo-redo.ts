@@ -8,8 +8,8 @@ import {
   PanelComponent,
   type Edge,
   type Node,
-} from '@hesh/angular-flow';
-import { withHistory } from '@hesh/angular-flow/history';
+} from '@heshorg/angular-flow';
+import { withHistory } from '@heshorg/angular-flow/history';
 
 import { ThemeService } from '../../theme.service';
 
