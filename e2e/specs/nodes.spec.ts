@@ -114,6 +114,9 @@ test.describe('nodes', () => {
     await page.mouse.down();
     await page.mouse.move(from.x + 3, from.y + 3, { steps: 2 });
     await page.mouse.move(from.x + 40, from.y + 160, { steps: 16 });
+    // positions reach the store once per frame; a last small move lets (nodeDrag) see where the node ended up (WebKit batches the moves)
+    await flow.settle();
+    await page.mouse.move(from.x + 41, from.y + 160);
     await expect(flow.node('1')).toHaveClass(/overlap/);
     await page.mouse.up();
     await expect(flow.node('1')).not.toHaveClass(/overlap/);

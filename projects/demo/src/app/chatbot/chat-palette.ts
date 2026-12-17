@@ -116,6 +116,8 @@ export class ChatPalette {
 
   onDragStart(event: DragEvent, type: string): void {
     event.dataTransfer?.setData(DND_TYPE, type);
+    // some engines (WebKit on Windows) drop custom MIME types between the drag and the drop
+    event.dataTransfer?.setData('text/plain', type);
     if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
   }
 

@@ -170,4 +170,20 @@ describe('<ng-flow> rendered', () => {
     await stabilize();
     expect(fixture.componentInstance.nodes().map((n) => n.id)).toEqual(['a', 'b']);
   });
+
+  it('cancels the default action of a delete key that deletes (Backspace is history back in some browsers)', async () => {
+    const { fixture, service, stabilize } = await render();
+    service.updateNode('b', { selected: true });
+    await stabilize();
+    const key = (k: string) => {
+      const event = new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true });
+      document.dispatchEvent(event);
+      return event;
+    };
+    expect(key('Backspace').defaultPrevented).toBe(true);
+    await stabilize();
+    expect(fixture.componentInstance.nodes().map((n) => n.id)).toEqual(['a', 'c']);
+    // nothing selected: the key keeps its default behaviour
+    expect(key('Backspace').defaultPrevented).toBe(false);
+  });
 });

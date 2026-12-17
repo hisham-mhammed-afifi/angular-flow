@@ -668,6 +668,8 @@ export class FlowComponent implements FlowProps, OnInit {
         this.nodes().some((n) => n.selected && n.deletable !== false) ||
         this.edges().some((e) => e.selected && e.deletable !== false);
       if (!hasSelection) return;
+      // Backspace is "history back" in some browsers (WebKit on Windows): a handled delete key must not also navigate away
+      event.preventDefault();
       void this.store.deleteSelected();
     }
   }

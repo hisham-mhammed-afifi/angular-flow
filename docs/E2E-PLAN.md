@@ -502,8 +502,8 @@ The viewport is read from the DOM by default, which is the same in all builds. O
 | **3. Components and plugins** ✅ done | resizer and toolbars (N7–N11), plugins P*, sub-flows G*, viewport portal | about 25 | 2 days |
 | **4. Keyboard, a11y, theming** ✅ done | K4–K12, T1–T5, two-flows | about 20 | 1.5 days |
 | **5. Showcase and recipes** ✅ done | chatbot B*, X*, R*, layout L*, history U*, examples §2.14 | about 35 | 3 days |
-| **6. Matrix** | the firefox, webkit and mobile projects, touch M1–M6, fixing or `fixme`-ing engine differences, `e2e-nightly.yml` | about 10, plus the existing suite on 3 more engines | 2–3 days (plus any library bugs found) |
-| **7. Perf and visual** | V1–V4, visual snapshots (about 12), the container job, the snapshot-update workflow | about 18 | 1.5 days |
+| **6. Matrix** ✅ done | the firefox, webkit and mobile projects, touch M1–M6, fixing or `fixme`-ing engine differences, `e2e-nightly.yml` | about 10, plus the existing suite on 3 more engines | 2–3 days (plus any library bugs found) |
+| **7. Perf and visual** ✅ done | V1–V4, visual snapshots (about 12), the container job, the snapshot-update workflow | about 18 | 1.5 days |
 | **Total** | | **about 230 new, about 245 overall** | **about 17–18 days** |
 
 Batches 0 and 1 give the largest gain for the least work, because every route gets a smoke test and an axe check. Do them before the 1.0.0 release. Batches 2–5 can be split between people once batch 0 lands, because the specs are separate files. Batch 6 is where engine bugs are likely to show up, so leave buffer time.
@@ -512,18 +512,18 @@ Batches 0 and 1 give the largest gain for the least work, because every route ge
 
 ## Implementation status
 
-Batches 0–5 are implemented (batches 4–5 are "5–6" if you count from 1). The playground route (§3.3 item 1) came with batches 0–1; batches 2 and 3 use it for the C*, N*, H*, E* and S* scenarios. Batches 2–3 add 86 tests (181 in total on `chromium`; flake gate `--repeat-each=5` passes, 825 runs).
+Batches 0–7 are implemented (batches 4–5 are "5–6" and the matrix is "7" if you count from 1). The playground route (§3.3 item 1) came with batches 0–1; batches 2 and 3 use it for the C*, N*, H*, E* and S* scenarios. Batches 2–3 add 86 tests (181 in total on `chromium`; flake gate `--repeat-each=5` passes, 825 runs).
 
 **Deviations from this plan:**
-- **Projects are named `chromium`, `chromium-zone` and `ssr`** (§4 names), not `zoneless` / `zone`. Firefox, WebKit, mobile, `visual` and `perf` are not enabled yet (batch 6/7).
-- **`testDir` is `e2e/specs`**, and the 5 old specs moved there. `helpers.ts` is gone (migration finished), not kept as a re-export. `fixtures/pointer.ts` is not created yet: it only holds touch and pinch helpers, which arrive with batch 6.
+- **Projects are named `chromium`, `chromium-zone` and `ssr`** (§4 names), not `zoneless` / `zone`. `firefox`, `webkit`, `mobile-chrome` and `mobile-safari` came with batch 6; `perf` and `visual` came with batch 7.
+- **`testDir` is `e2e/specs`**, and the 5 old specs moved there. `helpers.ts` is gone (migration finished), not kept as a re-export. `fixtures/pointer.ts` (touch and pinch helpers) came with batch 6.
 - **SSR1 step 1 uses `request.get` instead of a JS-disabled browser context.** It reads the same raw prerendered HTML. After hydration the node count must equal the prerendered one.
 - **SSR2 checks the final state, not the first paint.** The demo has no pre-hydration theme script, so the prerendered page can't be dark before hydration; the test asserts that `system` + dark OS gives `.dark` after hydration and flips to `.light` live. A "no flash" test needs a demo change (inline script or cookie) and is left open.
 - **Local `npm run e2e` builds the SSR demo** (`ng build demo -c production,ssr`) before serving it. `ng serve` can't serve the static SSR output.
 - **Real demo accessibility problems were fixed** so A1/A2 can run with every rule on and no allowlist: low text contrast in the demo chrome (`.topbar__sub`, alias links, header source, dark sidebar headings), and a mangled dark-mode CSS rule in `projects/demo/src/styles.css` (it applied button styling to the example header, and an unscoped `.topbar__sub` colour overrode light mode). Demo CSS only.
 - **The `stress` axe test uses `test.slow()`**: axe on 1000 nodes takes about 25 s.
 - **`@parity` is set with the `tag` option**, not in the title.
-- **CI:** the `build` job also builds the SSR demo and uploads `demo-dist`; `e2e` is a matrix (`chromium` 2 shards, `chromium-zone`, `ssr`) that downloads it with `E2E_DIST=1`; `e2e-report` merges the blob reports. The Playwright browser cache, the `e2e-visual` job and `e2e-nightly.yml` belong to later batches. Not run remotely.
+- **CI:** the `build` job also builds the SSR demo and uploads `demo-dist`; `e2e` is a matrix (`chromium` 2 shards, `chromium-zone`, `ssr`) that downloads it with `E2E_DIST=1`; `e2e-report` merges the blob reports. The `e2e-visual` job came with batch 7. The browser cache, the `mobile-chrome` and `firefox --grep @smoke` jobs and `e2e-nightly.yml` came with batch 6. Not run remotely.
 
 **Batches 2–3: deviations and findings**
 - **H9 connects source → source**, not target → target. In loose mode `@xyflow/system` resolves a null handle id to the first of `[...source, ...target]`, so a drag from an unnamed target handle starts at the source (upstream behaviour).
@@ -550,6 +550,28 @@ Batches 0–5 are implemented (batches 4–5 are "5–6" if you count from 1). T
 - **New fixture:** `fixtures/geometry.ts` (`nodeBoxes`, `overlaps`, `allPositions`) for the layout and restore checks.
 - **Library bugs:** none found in these batches. Two patch changesets were added for the two fixes of the previous batch (`quiet-clicks-count.md`, `minimap-template-click.md`).
 - **No `fixme`s.**
+
+**Batch 6 (matrix): deviations and findings**
+- **Counts:** `chromium` 210, `chromium-zone` 14, `ssr` 5, `webkit` 210, `mobile-chrome` 66 (29 SM1, 3 SM2/SM3, 29 A1, 5 touch), `mobile-safari` 66 (M4 is skipped there). Six touch tests (M1–M6) are new; `@touch` tests do not run on the desktop projects, so `chromium` stays at 210. SM2 "the sidebar lists exactly the 29 routes" is tagged `@desktop` (a phone has no sidebar at load) and is excluded from the phones.
+- **Firefox cannot run on the Windows machine this was built on** (`firefox.exe` fails to start with "side-by-side configuration is incorrect": the browser build needs a runtime this machine lacks). The project is defined, the tests are listed (210), and the CI jobs exist, but **Firefox was not run**. First nightly (or `workflow_dispatch`) needs to be checked and any difference triaged. WebKit (Playwright's Windows build, WebKit 27.2) does run locally.
+- **Touch input.** Chromium uses CDP `Input.dispatchTouchEvent` (drag and pinch). WebKit has no such protocol and the library listens to **touch events** (d3-drag, d3-zoom), not pointer events, so `TouchPointer` dispatches touch events (plain `Event`s that carry `touches` / `targetTouches` / `changedTouches`; WebKit's `Touch` and `TouchEvent` constructors are illegal) on the element under the finger instead of the `PointerEvent`s of §2.17. Pinch (M4) is Chromium only and shows as skipped on `mobile-safari`. M2 allows for the browser's touch slop (the node ends a little short of the finger).
+- **The phones run `@touch` and `@smoke`** (so also the 29 axe tests, at the phone viewport), not only about 40 tests.
+- **Library bug found and fixed (WebKit):** Backspace is "history back" in WebKit on Windows, so deleting a selected node with Backspace left the page (`about:blank`). A delete key that deletes now calls `preventDefault()` (`flow.component.spec.ts`, changeset `backspace-no-history-back.md`). Real Safari does not navigate on Backspace, so this mostly matters for that WebKit build.
+- **Demo fix:** the chatbot palette drag lost its custom MIME type between `dragstart` and `drop` in WebKit; the item now also sets `text/plain` and the drop reads either.
+- **Test fixes for engine timing, not weakened:** while a node is dragged the library applies positions once per animation frame, and `(nodeDrag)` handlers that read the flow (overlap, drop target) see the last frame. Chromium paces the moves so the last one lands; WebKit delivers all moves before the next frame. N13, the `hooks` overlap and G4 now make a last small move after `flow.settle()`. X1 waited for the edge count after the second paste before reading it (a race that only WebKit lost).
+- **Load flakes:** with the default worker count (half the cores) a few WebKit tests fail once per run (R1, X3, …); with `--workers=4` the runs were clean. CI uses 2 workers and 2 retries.
+- **No `fixme`s.**
+
+**Batch 7 (perf and visual): deviations and findings**
+- **Counts:** 3 new ordinary tests (V1–V3 in `stress.spec.ts`, so also on `webkit` and `firefox`), 1 `@perf` test (V4, `perf` project), 12 `@visual` tests (`visual` project). `chromium` now has 213 tests; `chromium` also skips `@perf` and `@visual`.
+- **V4 has per-scenario floors, not one floor of 15 fps.** Dragging all 1000 nodes is 7–10 fps by design (docs/PERFORMANCE.md), so a single 15 would always fail. Floors: drag one node 15 fps, pan 10 (fit-view zoom) and 15 (zoom 1), drag all 2 fps, update all nodes ≤ 3 s, full re-render ≤ 8 s; measured locally 60 / 54 / 60 / 10 fps and 91 ms / 352 ms. The numbers go to `perf-results/stress.json`, the job summary of `e2e-nightly.yml` and a 30-day artifact. A PR never runs `perf`.
+- **V1 zooms at the top centre**, not the top-left: the stats panel covers that corner and swallows the wheel. **V2 blurs the focused checkbox** before pressing Delete (the key is ignored while an input has focus, upstream behaviour).
+- **Visual baselines are not committed.** Docker Desktop is installed on the build machine but its engine was not running, so the Linux image could not be used, and Windows baselines are not valid CI baselines. Instead `e2e-visual` (`ci.yml`) and `visual` (`e2e-nightly.yml`) run in `mcr.microsoft.com/playwright:v1.66.0-noble`; with no PNG in `e2e/visual-baselines/visual/` they create the baselines (`--update-snapshots=missing`) and upload them as the `visual-baselines` artifact, otherwise they compare. **To do once: run the new `e2e-update-snapshots.yml` (or take the artifact of the first CI run) and commit `e2e/visual-baselines/`.** Until then the visual job cannot fail on pixels.
+- **`snapshotPathTemplate`** is `e2e/visual-baselines/{projectName}/{arg}{ext}` (platform-independent, since only Linux makes them); `PW_VISUAL_DIR` redirects it. Outside CI the visual tests are skipped with a reason unless `PW_VISUAL=1`. With a scratch `PW_VISUAL_DIR` on Windows all 12 passed against their own baselines, twice in a row (`--repeat-each=2`), which shows the stabilisation works; that says nothing about Linux pixels.
+- **Snapshot list (12):** basic light and dark, components light and dark, markers, theming Default / xy-theme.css / Utility classes / Turbo flow, chatbot initial, sub-flows, edge-label-buttons. Animated edges and `animateMotion` elements are masked.
+- **New workflow `e2e-update-snapshots.yml`** (`workflow_dispatch`, optional "commit" input): regenerates the baselines in the image, re-runs the project to prove they are stable, uploads them and can push them to the branch.
+- **Not run remotely:** none of the workflows ran on GitHub; the YAML parses (checked with the `yaml` package; `actionlint` is not installed here, the `workflows` CI job runs it).
+- **No `fixme`s and no library bugs found in this batch.**
 
 ## Verification (of the suite, once implemented)
 

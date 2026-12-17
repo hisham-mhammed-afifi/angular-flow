@@ -23,6 +23,7 @@ test.describe('copy and paste', () => {
 
     await page.keyboard.press('Control+v');
     await expect(flow.nodes).toHaveCount(n + 4);
+    await expect(flow.edges).toHaveCount(e + 2);
     const second = await flow.root.locator('.xy-flow__node.selected').evaluateAll((els) => els.map((el) => new DOMMatrix(getComputedStyle(el).transform).e));
     expect(Math.min(...second)).toBeCloseTo(a.x + 80, 0);
 

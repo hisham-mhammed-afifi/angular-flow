@@ -46,6 +46,9 @@ test.describe('sub-flows', () => {
     await mouse.down();
     await mouse.move(free.x + 3, free.y + 3, { steps: 2 });
     await mouse.move(to.x, to.y, { steps: 20 });
+    // positions reach the store once per frame; a last small move lets (nodeDrag) see where the node ended up (WebKit batches the moves)
+    await flow.settle();
+    await mouse.move(to.x + 1, to.y);
     await expect(flow.node('empty')).toHaveClass(/drop-target/);
     await mouse.up();
     await expect(page.getByTestId('subflows-message')).toHaveText('free-1 moved into empty');

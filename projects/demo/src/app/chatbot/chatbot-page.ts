@@ -274,7 +274,7 @@ export class ChatbotPage {
 
   onDrop(event: DragEvent): void {
     event.preventDefault();
-    const type = event.dataTransfer?.getData(DND_TYPE);
+    const type = event.dataTransfer?.getData(DND_TYPE) || event.dataTransfer?.getData('text/plain');
     if (!type) return;
     const block = createChatBlock(type, this.flow.screenToFlowPosition({ x: event.clientX, y: event.clientY }));
     if (!block) return;

@@ -14,7 +14,7 @@ test.describe('smoke: every route', () => {
 });
 
 test.describe('smoke: navigation', () => {
-  test('SM2 the sidebar lists exactly the 29 routes, and aliases lead to a page', { tag: '@smoke' }, async ({ page }) => {
+  test('SM2 the sidebar lists exactly the 29 routes, and aliases lead to a page', { tag: ['@smoke', '@desktop'] }, async ({ page }) => {
     await page.goto('/basic');
     const hrefs = await page.locator('nav.sidebar a:not(.alias)').evaluateAll((els) => els.map((a) => a.getAttribute('href')));
     expect(hrefs.sort()).toEqual(ROUTES.map((r) => `/${r.path}`).sort());

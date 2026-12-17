@@ -1,0 +1,241 @@
+name: E2E nightly
+
+# The full browser matrix: Firefox and WebKit run the whole suite, the phones run the touch tests and the smoke tests,
+# and zone.js runs everything tagged @parity. Tests that only pass on a retry fail here (--fail-on-flaky-tests).
+on:
+  schedule:
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: e2e-nightly
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: 24
+
+jobs:
+  build:
+    name: Build the demos
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - run: npm run build:lib
+      - run: npx ng build demo
+      - run: npm run build:zone
+      - run: npx ng build demo -c production,ssr
+      - uses: actions/upload-artifact@v4
+        with:
+          name: demo-dist
+          path: |
+            dist/demo
+            dist/demo-zone
+            dist/demo-ssr
+          retention-days: 3
+
+  e2e:
+    name: E2E (${{ matrix.name }})
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: chromium 1/2, args: '--project=chromium --shard=1/2', blob: chromium-1, browser: chromium }
+          - { name: chromium 2/2, args: '--project=chromium --shard=2/2', blob: chromium-2, browser: chromium }
+          - { name: chromium-zone, args: '--project=chromium-zone', blob: chromium-zone, browser: chromium }
+          - { name: ssr, args: '--project=ssr', blob: ssr, browser: chromium }
+          - { name: firefox 1/2, args: '--project=firefox --shard=1/2', blob: firefox-1, browser: firefox }
+          - { name: firefox 2/2, args: '--project=firefox --shard=2/2', blob: firefox-2, browser: firefox }
+          - { name: webkit 1/2, args: '--project=webkit --shard=1/2', blob: webkit-1, browser: webkit }
+          - { name: webkit 2/2, args: '--project=webkit --shard=2/2', blob: webkit-2, browser: webkit }
+          - { name: mobile-chrome, args: '--project=mobile-chrome', blob: mobile-chrome, browser: chromium }
+          - { name: mobile-safari, args: '--project=mobile-safari', blob: mobile-safari, browser: webkit }
+    env:
+      E2E_DIST: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: demo-dist
+          path: dist
+      - name: Read the Playwright version
+        id: pw
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        id: pw-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-${{ matrix.browser }}
+      - name: Install the browser
+        if: steps.pw-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps ${{ matrix.browser }}
+      - name: Install the system packages of the browser
+        if: steps.pw-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps ${{ matrix.browser }}
+      - name: Playwright
+        run: npx playwright test ${{ matrix.args }} --fail-on-flaky-tests
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright-blob-${{ matrix.blob }}
+          path: blob-report
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-results-${{ matrix.blob }}
+          path: test-results
+          retention-days: 7
+
+  perf:
+    name: Performance floor
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      E2E_DIST: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: demo-dist
+          path: dist
+      - run: npx playwright install --with-deps chromium
+      - name: Playwright (perf, one worker)
+        run: npx playwright test --project=perf
+      - name: Job summary
+        if: always()
+        run: |
+          if [ -f perf-results/stress.json ]; then
+            echo '### Stress page (1000 nodes), loose floors' >> "$GITHUB_STEP_SUMMARY"
+            echo '| scenario | result |' >> "$GITHUB_STEP_SUMMARY"
+            echo '|---|---|' >> "$GITHUB_STEP_SUMMARY"
+            node -e "for (const r of require('./perf-results/stress.json').results) console.log('| ' + r.name + ' | ' + (r.extra ? r.worstFrameMs + ' ms' : r.avgFps + ' fps, p95 ' + r.p95FrameMs + ' ms') + ' |')" >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: perf-results
+          path: perf-results
+          if-no-files-found: ignore
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-results-perf
+          path: test-results
+          retention-days: 7
+
+  visual:
+    name: E2E (visual snapshots)
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container: mcr.microsoft.com/playwright:v1.66.0-noble
+    env:
+      E2E_DIST: '1'
+      HOME: /root
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: demo-dist
+          path: dist
+      - name: Playwright (visual)
+        run: |
+          if ls e2e/visual-baselines/visual/*.png >/dev/null 2>&1; then
+            npx playwright test --project=visual --fail-on-flaky-tests
+          else
+            echo '::warning::No visual baselines are committed yet: creating them now (see the visual-baselines artifact).'
+            npx playwright test --project=visual --update-snapshots=missing
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: visual-baselines
+          path: e2e/visual-baselines
+          if-no-files-found: ignore
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-results-visual
+          path: test-results
+          retention-days: 7
+
+  report:
+    name: E2E report
+    needs: e2e
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: playwright-blob-*
+          path: all-blobs
+          merge-multiple: true
+      - name: Merge the shards into one HTML report
+        run: npx playwright merge-reports --reporter=html ./all-blobs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report
+          retention-days: 14
+
+  issue:
+    name: Open or update the failure issue
+    needs: [build, e2e, perf, visual]
+    if: failure() && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            const title = 'E2E nightly is failing';
+            const run = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const body = `The nightly browser matrix failed: ${run}\n\nThe merged HTML report is attached to the run as \`playwright-report\`. Tests that failed only on one engine need a fix or a \`test.fixme\` with a reason; a test that only passes on retry counts as a failure here.`;
+            const { data: issues } = await github.rest.issues.listForRepo({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: 'open',
+              labels: 'e2e-nightly',
+            });
+            const open = issues.find((i) => i.title === title);
+            if (open) {
+              await github.rest.issues.createComment({ owner: context.repo.owner, repo: context.repo.repo, issue_number: open.number, body });
+            } else {
+              await github.rest.issues.create({ owner: context.repo.owner, repo: context.repo.repo, title, body, labels: ['e2e-nightly'] });
+            }

@@ -91,6 +91,8 @@ jobs:
           - { name: chromium 2/2, args: '--project=chromium --shard=2/2', blob: chromium-2 }
           - { name: chromium-zone, args: '--project=chromium-zone', blob: chromium-zone }
           - { name: ssr, args: '--project=ssr', blob: ssr }
+          - { name: mobile-chrome, args: '--project=mobile-chrome', blob: mobile-chrome, browser: chromium }
+          - { name: firefox smoke, args: '--project=firefox --grep @smoke', blob: firefox, browser: firefox }
     env:
       E2E_DIST: '1'
     steps:
@@ -104,7 +106,21 @@ jobs:
         with:
           name: demo-dist
           path: dist
-      - run: npx playwright install --with-deps chromium
+      # The browsers are cached by Playwright version; the system packages are installed on every run.
+      - name: Read the Playwright version
+        id: pw
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        id: pw-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-${{ matrix.browser || 'chromium' }}
+      - name: Install the browser
+        if: steps.pw-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps ${{ matrix.browser || 'chromium' }}
+      - name: Install the system packages of the browser
+        if: steps.pw-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps ${{ matrix.browser || 'chromium' }}
       - name: Playwright
         run: npx playwright test ${{ matrix.args }}
       - uses: actions/upload-artifact@v4
@@ -120,9 +136,58 @@ jobs:
           path: test-results
           retention-days: 7
 
+  e2e-visual:
+    name: E2E (visual snapshots)
+    needs: build
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.66.0-noble
+    env:
+      E2E_DIST: '1'
+      HOME: /root
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: demo-dist
+          path: dist
+      # Baselines live in e2e/visual-baselines. Until they are committed (first run), the missing ones are created and uploaded
+      # (artifact `visual-baselines`, commit them from there or run the "E2E update snapshots" workflow); afterwards every run compares.
+      - name: Playwright (visual)
+        run: |
+          if ls e2e/visual-baselines/visual/*.png >/dev/null 2>&1; then
+            npx playwright test --project=visual
+          else
+            echo '::warning::No visual baselines are committed yet: creating them now (see the visual-baselines artifact).'
+            npx playwright test --project=visual --update-snapshots=missing
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: visual-baselines
+          path: e2e/visual-baselines
+          if-no-files-found: ignore
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright-blob-visual
+          path: blob-report
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-results-visual
+          path: test-results
+          retention-days: 7
+
   e2e-report:
     name: E2E report
-    needs: e2e
+    needs: [e2e, e2e-visual]
     if: always()
     runs-on: ubuntu-latest
     steps:

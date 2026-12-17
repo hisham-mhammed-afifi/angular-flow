@@ -47,4 +47,5 @@ Thumbs.db
 /playwright-report
 /test-results
 /blob-report
+/perf-results
 /.angular

@@ -1,0 +1,64 @@
+name: E2E update snapshots
+
+# Regenerates the visual baselines (e2e/visual-baselines) in the Playwright Linux image, the only place where pixels are comparable,
+# and uploads them as an artifact. Run it after an intended visual change; commit the PNGs from the artifact (or tick "commit"
+# to push them to the branch it ran on).
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: 'Commit the new baselines to this branch'
+        type: boolean
+        default: false
+
+concurrency:
+  group: e2e-update-snapshots-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: 24
+
+jobs:
+  update:
+    name: Update the baselines
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    container: mcr.microsoft.com/playwright:v1.66.0-noble
+    env:
+      HOME: /root
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - run: npm run build:lib
+      - run: npx ng build demo
+      - name: Playwright (visual, update)
+        run: npx playwright test --project=visual --update-snapshots
+        env:
+          E2E_DIST: '1'
+      - name: Run it again to prove the new baselines are stable
+        run: npx playwright test --project=visual
+        env:
+          E2E_DIST: '1'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: visual-baselines
+          path: e2e/visual-baselines
+          retention-days: 14
+      - name: Commit the baselines
+        if: inputs.commit
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add e2e/visual-baselines
+          git diff --cached --quiet || git commit -m 'test(e2e): update the visual baselines'
+          git push
